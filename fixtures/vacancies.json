@@ -1,0 +1,6 @@
+[
+  { "externalId": "MOCK-001", "title": "Стажёр-аналитик экспортных проектов", "employerName": "Российский экспортный центр", "source": "HH", "externalUrl": "https://example.org/vacancies/1", "skills": ["SQL", "Анализ данных", "Деловой английский"] },
+  { "externalId": "MOCK-002", "title": "Ассистент по международной торговле", "employerName": "ВЭБ.РФ", "source": "TRUDVSEM", "externalUrl": "https://example.org/vacancies/2", "skills": ["Внешнеэкономическая деятельность", "Microsoft Excel"] },
+  { "externalId": "MOCK-003", "title": "Стажёр юридической практики", "employerName": "ПравоЭкспорт", "source": "HH", "externalUrl": "https://example.org/vacancies/3", "skills": ["Международное торговое право", "Юридическое письмо"] },
+  { "externalId": "MOCK-004", "title": "Младший финансовый аналитик", "employerName": "Ростех Интернешнл", "source": "TRUDVSEM", "externalUrl": "https://example.org/vacancies/4", "skills": ["Финансовое моделирование", "Microsoft Excel"] }
+]

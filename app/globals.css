@@ -1,0 +1,68 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 220 33% 98%;
+    --foreground: 222 47% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 15%;
+    --primary: 215 78% 42%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 216 28% 94%;
+    --secondary-foreground: 220 35% 22%;
+    --muted: 216 25% 95%;
+    --muted-foreground: 218 13% 46%;
+    --accent: 27 95% 55%;
+    --accent-foreground: 24 55% 16%;
+    --destructive: 0 72% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 145 62% 34%;
+    --success-foreground: 0 0% 100%;
+    --warning: 35 92% 50%;
+    --warning-foreground: 28 70% 20%;
+    --border: 217 24% 88%;
+    --input: 217 24% 84%;
+    --ring: 215 78% 42%;
+    --radius: 0.75rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family:
+      "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Arial,
+      sans-serif;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  ::selection {
+    @apply bg-primary/20 text-foreground;
+  }
+}
+
+@layer components {
+  .page-shell {
+    @apply mx-auto w-full max-w-[1440px] px-6 py-8 lg:px-10;
+  }
+
+  .page-heading {
+    @apply text-3xl font-bold tracking-tight text-foreground lg:text-4xl;
+  }
+
+  .page-subtitle {
+    @apply mt-2 max-w-3xl text-base leading-relaxed text-muted-foreground;
+  }
+
+  .data-grid {
+    @apply grid gap-5 sm:grid-cols-2 xl:grid-cols-4;
+  }
+}

@@ -1,0 +1,915 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  EMPLOYER
+  DEPT
+  CAREER
+  MANAGEMENT
+  ADMIN
+}
+
+enum ProgramLevel {
+  BACHELOR
+  MASTER
+}
+
+enum EmployerStatus {
+  PENDING
+  ACTIVE
+  BLOCKED
+}
+
+enum StudyForm {
+  FULL_TIME
+  PART_TIME
+}
+
+enum GradeType {
+  EXAM
+  CREDIT
+  COURSEWORK
+}
+
+enum StudentDataSource {
+  ONE_C @map("1C")
+  SELF
+  CERT
+}
+
+enum StudentWorkType {
+  COURSEWORK
+  THESIS
+}
+
+enum LanguageLevel {
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+}
+
+enum StudentSkillOrigin {
+  SELF
+  COURSE
+  PROJECT
+  CERT
+  EMPLOYER
+}
+
+enum AchievementType {
+  OLYMPIAD
+  CONFERENCE
+  CASE_CHAMPIONSHIP
+  VOLUNTEER
+  OTHER
+}
+
+enum SkillCategory {
+  HARD
+  SOFT
+  DIGITAL
+  LANGUAGE
+  DOMAIN
+}
+
+enum SkillCandidateSourceType {
+  VACANCY
+  STUDENT
+}
+
+enum SkillCandidateStatus {
+  NEW
+  MAPPED
+  REJECTED
+}
+
+enum VacancyType {
+  JOB
+  INTERNSHIP
+  PRACTICE
+}
+
+enum WorkFormat {
+  ONSITE
+  HYBRID
+  REMOTE
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  PROJECT
+}
+
+enum VacancyStatus {
+  DRAFT
+  MODERATION
+  PUBLISHED
+  ARCHIVED
+}
+
+enum VacancySource {
+  PARTNER
+  HH
+  TRUDVSEM
+}
+
+enum ApplicationStatus {
+  NEW
+  VIEWED
+  INVITED
+  REJECTED
+  ACCEPTED
+}
+
+enum InvitationStatus {
+  SENT
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+enum ResumeTemplate {
+  GENERAL
+  INTERNSHIP
+}
+
+enum ResumeLocale {
+  RU
+  EN
+}
+
+enum PrivacyMode {
+  PRIVATE
+  ANONYMOUS
+  PUBLIC
+  CUSTOM
+}
+
+enum ProfileAccessContext {
+  SEARCH
+  APPLICATION
+  INVITATION
+  PUBLIC_LINK
+}
+
+enum ConsentType {
+  PDN_PROCESSING
+  PARTNER_SHARING
+  PUBLIC_RESUME
+}
+
+enum InternshipStatus {
+  DRAFT
+  SUBMITTED
+  DEPT_REVIEW
+  CONTRACT
+  ASSIGNMENT
+  IN_PROGRESS
+  REPORT
+  EVALUATION
+  COMPLETED
+  REJECTED
+  CANCELLED
+}
+
+enum InternshipDocumentType {
+  APPLICATION
+  DEPT_APPROVAL
+  CONTRACT
+  ASSIGNMENT
+  REPORT
+  EVALUATION
+}
+
+enum InternshipDocumentStatus {
+  NOT_READY
+  PENDING
+  SIGNED
+  REJECTED
+}
+
+enum IntegrationSource {
+  ONE_C    @map("1C")
+  SDO
+  HH
+  TRUDVSEM
+}
+
+enum IntegrationStatus {
+  RUNNING
+  SUCCESS
+  FAILED
+  NOT_IMPLEMENTED
+}
+
+enum NotificationType {
+  APPLICATION
+  INVITATION
+  INTERNSHIP
+  MODERATION
+  SYSTEM
+}
+
+model User {
+  id               String                 @id @default(cuid())
+  email            String                 @unique
+  passwordHash     String
+  role             Role
+  isActive         Boolean                @default(true)
+  lastLoginAt      DateTime?              @db.Timestamptz(3)
+  employerUser     EmployerUser?
+  student          Student?
+  staffProfile     StaffProfile?
+  verifiedSkills   StudentSkill[]         @relation("SkillVerifier")
+  profileAccesses  ProfileAccessLog[]     @relation("ProfileViewer")
+  signedDocuments  InternshipDocument[]   @relation("DocumentSigner")
+  internshipEvents InternshipEvent[]      @relation("EventActor")
+  evaluations      InternshipEvaluation[]
+  notifications    Notification[]
+  createdAt        DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime               @updatedAt @db.Timestamptz(3)
+  deletedAt        DateTime?              @db.Timestamptz(3)
+
+  @@index([role, isActive])
+}
+
+model Faculty {
+  id            String         @id @default(cuid())
+  code          String         @unique
+  name          String
+  programs      Program[]
+  staffProfiles StaffProfile[]
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+  deletedAt     DateTime?      @db.Timestamptz(3)
+}
+
+model Program {
+  id        String       @id @default(cuid())
+  code      String       @unique
+  title     String
+  facultyId String
+  level     ProgramLevel
+  isPilot   Boolean      @default(false)
+  faculty   Faculty      @relation(fields: [facultyId], references: [id])
+  students  Student[]
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime?    @db.Timestamptz(3)
+
+  @@index([facultyId, isPilot])
+}
+
+model StaffProfile {
+  id        String    @id @default(cuid())
+  userId    String    @unique
+  facultyId String?
+  fullName  String
+  position  String
+  user      User      @relation(fields: [userId], references: [id])
+  faculty   Faculty?  @relation(fields: [facultyId], references: [id])
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+}
+
+model Employer {
+  id              String             @id @default(cuid())
+  name            String
+  inn             String             @unique
+  logoUrl         String?
+  industry        String
+  website         String?
+  description     String
+  status          EmployerStatus     @default(PENDING)
+  isPartner       Boolean            @default(false)
+  users           EmployerUser[]
+  vacancies       Vacancy[]
+  invitations     Invitation[]
+  internships     Internship[]
+  profileAccesses ProfileAccessLog[]
+  createdAt       DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime           @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime?          @db.Timestamptz(3)
+
+  @@index([status, isPartner])
+}
+
+model EmployerUser {
+  id         String    @id @default(cuid())
+  userId     String    @unique
+  employerId String
+  position   String
+  isOrgAdmin Boolean   @default(false)
+  user       User      @relation(fields: [userId], references: [id])
+  employer   Employer  @relation(fields: [employerId], references: [id])
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+
+  @@index([employerId])
+}
+
+model Student {
+  id               String               @id @default(cuid())
+  userId           String               @unique
+  extId1C          String               @unique
+  lastName         String
+  firstName        String
+  middleName       String?
+  photoUrl         String?
+  programId        String
+  course           Int
+  groupCode        String
+  studyForm        StudyForm
+  admissionYear    Int
+  gpa              Decimal              @db.Decimal(3, 2)
+  phone            String?
+  personalEmail    String?
+  syncedAt         DateTime             @db.Timestamptz(3)
+  user             User                 @relation(fields: [userId], references: [id])
+  program          Program              @relation(fields: [programId], references: [id])
+  disciplines      StudentDiscipline[]
+  works            StudentWork[]
+  languages        StudentLanguage[]
+  skills           StudentSkill[]
+  projects         StudentProject[]
+  achievements     StudentAchievement[]
+  applications     Application[]
+  invitations      Invitation[]
+  vacancyViews     VacancyView[]
+  savedVacancies   SavedVacancy[]
+  resumes          Resume[]
+  privacySettings  PrivacySettings?
+  profileAccesses  ProfileAccessLog[]
+  consents         Consent[]
+  internships      Internship[]
+  matchScores      MatchScoreCache[]
+  moodleActivities MoodleActivity[]
+  syncChanges      StudentSyncChange[]
+  createdAt        DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @db.Timestamptz(3)
+  deletedAt        DateTime?            @db.Timestamptz(3)
+
+  @@index([programId, course])
+  @@index([gpa])
+  @@index([groupCode])
+}
+
+model StudentDiscipline {
+  id        String            @id @default(cuid())
+  studentId String
+  title     String
+  semester  Int
+  grade     String
+  gradeType GradeType
+  credits   Int
+  source    StudentDataSource @default(ONE_C)
+  student   Student           @relation(fields: [studentId], references: [id])
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime?         @db.Timestamptz(3)
+
+  @@index([studentId, semester])
+}
+
+model StudentWork {
+  id             String            @id @default(cuid())
+  studentId      String
+  type           StudentWorkType
+  title          String
+  supervisorName String
+  year           Int
+  grade          String?
+  source         StudentDataSource @default(ONE_C)
+  student        Student           @relation(fields: [studentId], references: [id])
+  createdAt      DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @db.Timestamptz(3)
+  deletedAt      DateTime?         @db.Timestamptz(3)
+
+  @@index([studentId])
+}
+
+model StudentLanguage {
+  id         String            @id @default(cuid())
+  studentId  String
+  language   String
+  level      LanguageLevel
+  isVerified Boolean           @default(false)
+  source     StudentDataSource
+  student    Student           @relation(fields: [studentId], references: [id])
+  createdAt  DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime          @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?         @db.Timestamptz(3)
+
+  @@index([studentId, language])
+}
+
+model StudentSkill {
+  id               String             @id @default(cuid())
+  studentId        String
+  skillId          String
+  level            Int
+  origin           StudentSkillOrigin
+  evidenceUrl      String?
+  verifiedByUserId String?
+  verifiedAt       DateTime?          @db.Timestamptz(3)
+  student          Student            @relation(fields: [studentId], references: [id])
+  skill            Skill              @relation(fields: [skillId], references: [id])
+  verifiedBy       User?              @relation("SkillVerifier", fields: [verifiedByUserId], references: [id])
+  createdAt        DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @db.Timestamptz(3)
+  deletedAt        DateTime?          @db.Timestamptz(3)
+
+  @@unique([studentId, skillId])
+  @@index([skillId, level])
+}
+
+model StudentProject {
+  id          String    @id @default(cuid())
+  studentId   String
+  title       String
+  description String
+  role        String
+  periodFrom  DateTime  @db.Timestamptz(3)
+  periodTo    DateTime? @db.Timestamptz(3)
+  url         String?
+  skillIds    String[]
+  student     Student   @relation(fields: [studentId], references: [id])
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3)
+
+  @@index([studentId])
+}
+
+model StudentAchievement {
+  id          String          @id @default(cuid())
+  studentId   String
+  title       String
+  type        AchievementType
+  date        DateTime        @db.Timestamptz(3)
+  evidenceUrl String?
+  student     Student         @relation(fields: [studentId], references: [id])
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime?       @db.Timestamptz(3)
+
+  @@index([studentId])
+}
+
+model Skill {
+  id               String           @id @default(cuid())
+  name             String           @unique
+  aliases          String[]
+  category         SkillCategory
+  profstandardCode String?
+  isActive         Boolean          @default(true)
+  studentSkills    StudentSkill[]
+  vacancySkills    VacancySkill[]
+  candidates       SkillCandidate[]
+  createdAt        DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @db.Timestamptz(3)
+  deletedAt        DateTime?        @db.Timestamptz(3)
+
+  @@index([category, isActive])
+}
+
+model SkillCandidate {
+  id            String                   @id @default(cuid())
+  rawText       String
+  sourceType    SkillCandidateSourceType
+  sourceId      String
+  status        SkillCandidateStatus     @default(NEW)
+  mappedSkillId String?
+  mappedSkill   Skill?                   @relation(fields: [mappedSkillId], references: [id])
+  createdAt     DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime                 @updatedAt @db.Timestamptz(3)
+  deletedAt     DateTime?                @db.Timestamptz(3)
+
+  @@index([status, sourceType])
+}
+
+model Vacancy {
+  id               String            @id @default(cuid())
+  employerId       String
+  title            String
+  type             VacancyType
+  description      String
+  city             String
+  workFormat       WorkFormat
+  salaryFromRub    Int?
+  salaryToRub      Int?
+  employment       EmploymentType
+  minGpa           Decimal?          @db.Decimal(3, 2)
+  targetProgramIds String[]
+  targetCourses    Int[]
+  seats            Int
+  status           VacancyStatus     @default(DRAFT)
+  source           VacancySource     @default(PARTNER)
+  externalId       String?
+  externalUrl      String?
+  publishedAt      DateTime?         @db.Timestamptz(3)
+  deadline         DateTime?         @db.Timestamptz(3)
+  employer         Employer          @relation(fields: [employerId], references: [id])
+  skills           VacancySkill[]
+  languages        VacancyLanguage[]
+  applications     Application[]
+  invitations      Invitation[]
+  views            VacancyView[]
+  savedBy          SavedVacancy[]
+  internships      Internship[]
+  matchScores      MatchScoreCache[]
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  deletedAt        DateTime?         @db.Timestamptz(3)
+
+  @@index([status, source, publishedAt])
+  @@index([employerId, status])
+}
+
+model VacancySkill {
+  id         String    @id @default(cuid())
+  vacancyId  String
+  skillId    String
+  isRequired Boolean
+  minLevel   Int
+  vacancy    Vacancy   @relation(fields: [vacancyId], references: [id])
+  skill      Skill     @relation(fields: [skillId], references: [id])
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+
+  @@unique([vacancyId, skillId])
+  @@index([skillId, isRequired])
+}
+
+model VacancyLanguage {
+  id        String        @id @default(cuid())
+  vacancyId String
+  language  String
+  minLevel  LanguageLevel
+  vacancy   Vacancy       @relation(fields: [vacancyId], references: [id])
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime      @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime?     @db.Timestamptz(3)
+
+  @@index([vacancyId])
+}
+
+model Application {
+  id              String            @id @default(cuid())
+  vacancyId       String
+  studentId       String
+  coverLetter     String
+  resumeId        String
+  status          ApplicationStatus @default(NEW)
+  statusChangedAt DateTime          @default(now()) @db.Timestamptz(3)
+  vacancy         Vacancy           @relation(fields: [vacancyId], references: [id])
+  student         Student           @relation(fields: [studentId], references: [id])
+  resume          Resume            @relation(fields: [resumeId], references: [id])
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime?         @db.Timestamptz(3)
+
+  @@unique([vacancyId, studentId])
+  @@index([studentId, status])
+  @@index([vacancyId, status])
+}
+
+model Invitation {
+  id         String           @id @default(cuid())
+  employerId String
+  studentId  String
+  vacancyId  String
+  message    String
+  status     InvitationStatus @default(SENT)
+  employer   Employer         @relation(fields: [employerId], references: [id])
+  student    Student          @relation(fields: [studentId], references: [id])
+  vacancy    Vacancy          @relation(fields: [vacancyId], references: [id])
+  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime         @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?        @db.Timestamptz(3)
+
+  @@index([studentId, status])
+  @@index([employerId, status])
+}
+
+model VacancyView {
+  id        String    @id @default(cuid())
+  vacancyId String
+  studentId String
+  at        DateTime  @default(now()) @db.Timestamptz(3)
+  vacancy   Vacancy   @relation(fields: [vacancyId], references: [id])
+  student   Student   @relation(fields: [studentId], references: [id])
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+
+  @@index([vacancyId, at])
+  @@index([studentId, at])
+}
+
+model SavedVacancy {
+  id        String    @id @default(cuid())
+  vacancyId String
+  studentId String
+  vacancy   Vacancy   @relation(fields: [vacancyId], references: [id])
+  student   Student   @relation(fields: [studentId], references: [id])
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+
+  @@unique([vacancyId, studentId])
+}
+
+model Resume {
+  id           String          @id @default(cuid())
+  studentId    String
+  template     ResumeTemplate
+  locale       ResumeLocale
+  title        String
+  contentJson  Json
+  version      Int             @default(1)
+  publicSlug   String?         @unique
+  isPublic     Boolean         @default(false)
+  pdfPath      String?
+  publishedAt  DateTime?       @db.Timestamptz(3)
+  student      Student         @relation(fields: [studentId], references: [id])
+  versions     ResumeVersion[]
+  applications Application[]
+  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @db.Timestamptz(3)
+  deletedAt    DateTime?       @db.Timestamptz(3)
+
+  @@index([studentId, locale, template])
+}
+
+model ResumeVersion {
+  id          String    @id @default(cuid())
+  resumeId    String
+  version     Int
+  contentJson Json
+  comment     String
+  resume      Resume    @relation(fields: [resumeId], references: [id])
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3)
+
+  @@unique([resumeId, version])
+}
+
+model PrivacySettings {
+  id        String      @id @default(cuid())
+  studentId String      @unique
+  mode      PrivacyMode
+  sections  Json
+  student   Student     @relation(fields: [studentId], references: [id])
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime    @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime?   @db.Timestamptz(3)
+}
+
+model ProfileAccessLog {
+  id           String               @id @default(cuid())
+  studentId    String
+  viewerUserId String?
+  viewerRole   Role?
+  employerId   String?
+  sections     String[]
+  context      ProfileAccessContext
+  at           DateTime             @default(now()) @db.Timestamptz(3)
+  student      Student              @relation(fields: [studentId], references: [id])
+  viewer       User?                @relation("ProfileViewer", fields: [viewerUserId], references: [id])
+  employer     Employer?            @relation(fields: [employerId], references: [id])
+  createdAt    DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime             @updatedAt @db.Timestamptz(3)
+  deletedAt    DateTime?            @db.Timestamptz(3)
+
+  @@index([studentId, at])
+}
+
+model Consent {
+  id         String      @id @default(cuid())
+  studentId  String
+  type       ConsentType
+  version    String
+  acceptedAt DateTime    @db.Timestamptz(3)
+  revokedAt  DateTime?   @db.Timestamptz(3)
+  ip         String
+  student    Student     @relation(fields: [studentId], references: [id])
+  createdAt  DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime    @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?   @db.Timestamptz(3)
+
+  @@index([studentId, type])
+}
+
+model Internship {
+  id                       String                @id @default(cuid())
+  studentId                String
+  employerId               String
+  vacancyId                String
+  positionTitle            String
+  dateFrom                 DateTime              @db.Timestamptz(3)
+  dateTo                   DateTime              @db.Timestamptz(3)
+  universitySupervisorName String?
+  employerSupervisorName   String?
+  status                   InternshipStatus      @default(DRAFT)
+  currentStepIndex         Int                   @default(0)
+  slaDueAt                 DateTime?             @db.Timestamptz(3)
+  closedAt                 DateTime?             @db.Timestamptz(3)
+  student                  Student               @relation(fields: [studentId], references: [id])
+  employer                 Employer              @relation(fields: [employerId], references: [id])
+  vacancy                  Vacancy               @relation(fields: [vacancyId], references: [id])
+  documents                InternshipDocument[]
+  events                   InternshipEvent[]
+  evaluation               InternshipEvaluation?
+  createdAt                DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime              @updatedAt @db.Timestamptz(3)
+  deletedAt                DateTime?             @db.Timestamptz(3)
+
+  @@index([status, slaDueAt])
+  @@index([studentId])
+  @@index([employerId])
+}
+
+model InternshipDocument {
+  id                    String                   @id @default(cuid())
+  internshipId          String
+  type                  InternshipDocumentType
+  filePath              String?
+  generatedFromTemplate Boolean                  @default(false)
+  status                InternshipDocumentStatus @default(NOT_READY)
+  signedByUserId        String?
+  signedAt              DateTime?                @db.Timestamptz(3)
+  signatureHash         String?
+  internship            Internship               @relation(fields: [internshipId], references: [id])
+  signedBy              User?                    @relation("DocumentSigner", fields: [signedByUserId], references: [id])
+  createdAt             DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime                 @updatedAt @db.Timestamptz(3)
+  deletedAt             DateTime?                @db.Timestamptz(3)
+
+  @@unique([internshipId, type])
+}
+
+model InternshipEvent {
+  id           String            @id @default(cuid())
+  internshipId String
+  actorUserId  String?
+  action       String
+  fromStatus   InternshipStatus?
+  toStatus     InternshipStatus
+  comment      String?
+  at           DateTime          @default(now()) @db.Timestamptz(3)
+  internship   Internship        @relation(fields: [internshipId], references: [id])
+  actor        User?             @relation("EventActor", fields: [actorUserId], references: [id])
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @db.Timestamptz(3)
+  deletedAt    DateTime?         @db.Timestamptz(3)
+
+  @@index([internshipId, at])
+}
+
+model InternshipEvaluation {
+  id                String     @id @default(cuid())
+  internshipId      String     @unique
+  scores            Json
+  overallScore      Decimal    @db.Decimal(2, 1)
+  comment           String
+  wouldHire         Boolean
+  evaluatedByUserId String
+  internship        Internship @relation(fields: [internshipId], references: [id])
+  evaluatedBy       User       @relation(fields: [evaluatedByUserId], references: [id])
+  createdAt         DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime   @updatedAt @db.Timestamptz(3)
+  deletedAt         DateTime?  @db.Timestamptz(3)
+}
+
+model MatchScoreCache {
+  id            String    @id @default(cuid())
+  vacancyId     String
+  studentId     String
+  score         Int
+  breakdownJson Json
+  computedAt    DateTime  @default(now()) @db.Timestamptz(3)
+  vacancy       Vacancy   @relation(fields: [vacancyId], references: [id])
+  student       Student   @relation(fields: [studentId], references: [id])
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt     DateTime? @db.Timestamptz(3)
+
+  @@unique([vacancyId, studentId])
+  @@index([studentId, score])
+}
+
+model LaborNorm {
+  id              String    @id @default(cuid())
+  operationCode   String    @unique
+  title           String
+  baselineMinutes Int
+  measuredAt      DateTime  @db.Timestamptz(3)
+  comment         String
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime? @db.Timestamptz(3)
+}
+
+model MetricSnapshot {
+  id         String    @id @default(cuid())
+  date       DateTime  @db.Timestamptz(3)
+  metricCode String
+  scope      String
+  value      Decimal   @db.Decimal(14, 4)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+
+  @@unique([date, metricCode, scope])
+}
+
+model IntegrationRun {
+  id             String            @id @default(cuid())
+  source         IntegrationSource
+  startedAt      DateTime          @db.Timestamptz(3)
+  finishedAt     DateTime?         @db.Timestamptz(3)
+  status         IntegrationStatus
+  recordsIn      Int               @default(0)
+  created        Int               @default(0)
+  updated        Int               @default(0)
+  skipped        Int               @default(0)
+  errorsJson     Json
+  diffReportPath String?
+  createdAt      DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @db.Timestamptz(3)
+  deletedAt      DateTime?         @db.Timestamptz(3)
+
+  @@index([source, startedAt])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  linkUrl   String?
+  readAt    DateTime?        @db.Timestamptz(3)
+  user      User             @relation(fields: [userId], references: [id])
+  createdAt DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime         @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime?        @db.Timestamptz(3)
+
+  @@index([userId, readAt])
+}
+
+model MoodleActivity {
+  id                String    @id @default(cuid())
+  studentId         String
+  courseId          String
+  lastActivityAt    DateTime  @db.Timestamptz(3)
+  submissionsOnTime Int
+  submissionsLate   Int
+  student           Student   @relation(fields: [studentId], references: [id])
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt         DateTime? @db.Timestamptz(3)
+
+  @@unique([studentId, courseId])
+}
+
+model StudentSyncChange {
+  id        String    @id @default(cuid())
+  studentId String
+  field     String
+  oldValue  String?
+  newValue  String?
+  runId     String
+  student   Student   @relation(fields: [studentId], references: [id])
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+
+  @@index([studentId, createdAt])
+  @@index([runId])
+}
+
+model SystemSetting {
+  id        String    @id @default(cuid())
+  key       String    @unique
+  value     String
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+}

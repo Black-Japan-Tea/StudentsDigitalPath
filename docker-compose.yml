@@ -1,0 +1,80 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: student_path
+      POSTGRES_USER: student_path
+      POSTGRES_PASSWORD: student_path
+      TZ: Europe/Moscow
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U student_path -d student_path"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "5433:5432"
+
+  migrate:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: student_path
+      PGUSER: student_path
+      PGPASSWORD: student_path
+    volumes:
+      - ./docker/migrate.sh:/migrate.sh:ro
+      - ./prisma/migrations:/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["sh", "/migrate.sh"]
+
+  app:
+    image: students-digital-path:local
+    pull_policy: never
+    build:
+      context: .
+    environment:
+      DATABASE_URL: postgresql://student_path:student_path@postgres:5432/student_path?schema=public
+      AUTH_SECRET: ${AUTH_SECRET:-demo-auth-secret-change-before-real-use-2026}
+      AUTH_TRUST_HOST: "true"
+      APP_URL: http://app:3000
+      INTEGRATION_MODE: mock
+      CRON_SECRET: ${CRON_SECRET:-demo-cron-secret}
+      SIGNATURE_SECRET: ${SIGNATURE_SECRET:-demo-signature-secret}
+      STORAGE_PATH: /storage
+      ACADEMY_NAME: Всероссийская академия внешней торговли
+      ACADEMY_ADDRESS: Москва, Пудовкина, 4А
+      TZ: Europe/Moscow
+    volumes:
+      - app_storage:/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+    ports:
+      - "3000:3000"
+
+  cron:
+    image: students-digital-path:local
+    pull_policy: never
+    command: ["node", "docker-dist/cron.mjs"]
+    environment:
+      APP_URL: http://app:3000
+      CRON_SECRET: ${CRON_SECRET:-demo-cron-secret}
+      TZ: Europe/Moscow
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  app_storage:
