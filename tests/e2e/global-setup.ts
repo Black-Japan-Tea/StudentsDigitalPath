@@ -1,16 +1,44 @@
-import { PrismaClient, PrivacyMode } from "@prisma/client";
+import { Prisma, PrismaClient, PrivacyMode } from "@prisma/client";
+import { defaultPrivacySections } from "../../lib/privacy/filter";
+import { profileSectionKeys } from "../../lib/privacy/types";
+import { restoreFullCycleInternship } from "./internship-fixture";
+
+const defaultPrivacySectionsJson = Object.fromEntries(
+  profileSectionKeys.map((key) => [key, { ...defaultPrivacySections[key] }]),
+) satisfies Prisma.InputJsonObject;
 
 export default async function globalSetup(): Promise<void> {
   const prisma = new PrismaClient();
   try {
     const student = await prisma.student.findUnique({ where: { extId1C: "VAVT-00001" } });
     if (!student) throw new Error("Демо-студент не найден");
-    await prisma.privacySettings.update({ where: { studentId: student.id }, data: { mode: PrivacyMode.PUBLIC, deletedAt: null } });
+    await prisma.privacySettings.update({ where: { studentId: student.id }, data: { mode: PrivacyMode.PUBLIC, sections: defaultPrivacySectionsJson, deletedAt: null } });
+    await prisma.consent.updateMany({ where: { studentId: student.id }, data: { revokedAt: null, deletedAt: null } });
     await prisma.resume.updateMany({ where: { studentId: student.id, deletedAt: null }, data: { isPublic: false, publicSlug: null, publishedAt: null } });
     await prisma.resume.update({ where: { id: "resume-1-ru" }, data: { isPublic: true, publicSlug: "maria-kuznetsova", publishedAt: new Date(), deletedAt: null } });
     await prisma.studentProject.updateMany({
-      where: { studentId: student.id, title: "E2E-проект по внешней торговле", deletedAt: null },
+      where: {
+        studentId: student.id,
+        title: { startsWith: "E2E-проект по внешней торговле" },
+        deletedAt: null,
+      },
       data: { deletedAt: new Date() },
+    });
+    await prisma.studentAchievement.upsert({
+      where: { id: "achievement-1" },
+      update: {
+        title: "Финалист кейс-чемпионата по ВЭД",
+        type: "CASE_CHAMPIONSHIP",
+        date: new Date("2026-03-15T00:00:00+03:00"),
+        deletedAt: null,
+      },
+      create: {
+        id: "achievement-1",
+        studentId: student.id,
+        title: "Финалист кейс-чемпионата по ВЭД",
+        type: "CASE_CHAMPIONSHIP",
+        date: new Date("2026-03-15T00:00:00+03:00"),
+      },
     });
     await prisma.student.update({
       where: { id: student.id },
@@ -45,14 +73,7 @@ export default async function globalSetup(): Promise<void> {
         prisma.internship.update({ where: { id: internship.id }, data: { status: "EVALUATION", currentStepIndex: 7, closedAt: null, slaDueAt: new Date("2026-09-01T15:00:00Z") } }),
       ]);
     }
-    const fullCycle = await prisma.internship.findUnique({ where: { id: "internship-010" } });
-    if (fullCycle) {
-      await prisma.$transaction([
-        prisma.internshipEvent.deleteMany({ where: { internshipId: fullCycle.id, action: { not: "CASE_CREATED" } } }),
-        prisma.internshipDocument.updateMany({ where: { internshipId: fullCycle.id }, data: { status: "NOT_READY", signedAt: null, signedByUserId: null, signatureHash: null, filePath: null } }),
-        prisma.internship.update({ where: { id: fullCycle.id }, data: { status: "DRAFT", currentStepIndex: 0, universitySupervisorName: null, closedAt: null, slaDueAt: null } }),
-      ]);
-    }
+    await restoreFullCycleInternship(prisma);
   } finally {
     await prisma.$disconnect();
   }

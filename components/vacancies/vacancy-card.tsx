@@ -2,7 +2,6 @@ import Link from "next/link";
 import { VacancySource } from "@prisma/client";
 import {
   Bookmark,
-  Building2,
   MapPin,
   MonitorSmartphone,
   WalletCards,
@@ -11,10 +10,12 @@ import { toggleSavedVacancyAction } from "@/app/(dashboard)/vacancies/actions";
 import { MatchRing } from "@/components/vacancies/match-ring";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent } from "@/components/ui/card";
 import type { VacancyListItem } from "@/lib/repositories/vacancy-repository";
 import { formatRub } from "@/lib/utils";
 import { ru } from "@/locales/ru";
+import { organizationInitial } from "@/lib/format/initials";
 
 function sourceLabel(source: VacancySource): string {
   if (source === VacancySource.PARTNER) return ru.vacancies.partnerSource;
@@ -34,8 +35,8 @@ export function VacancyCard({
     <Card className="transition-transform hover:-translate-y-0.5">
       <CardContent className="p-6">
         <div className="flex items-start gap-5">
-          <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex">
-            <Building2 className="h-6 w-6" />
+          <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-xl font-bold text-primary sm:flex">
+            {organizationInitial(vacancy.company)}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
@@ -68,7 +69,7 @@ export function VacancyCard({
               </div>
               <div className="flex items-center gap-3">
                 <MatchRing score={vacancy.score} />
-                <form action={toggleSavedVacancyAction}>
+                <MutationForm action={toggleSavedVacancyAction}>
                   <input type="hidden" name="vacancyId" value={vacancy.id} />
                   <Button
                     size="icon"
@@ -82,7 +83,7 @@ export function VacancyCard({
                       className={`h-4 w-4 ${vacancy.isSaved ? "fill-current" : ""}`}
                     />
                   </Button>
-                </form>
+                </MutationForm>
               </div>
             </div>
             <div className="mt-5 flex flex-wrap gap-x-5 gap-y-3 text-sm text-muted-foreground">

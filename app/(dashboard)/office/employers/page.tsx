@@ -4,14 +4,17 @@ import {
   moderateEmployerAction,
   moderateVacancyAction,
 } from "@/app/(dashboard)/office/actions";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import {
   officeEmployers,
   officeVacanciesForModeration,
 } from "@/lib/repositories/office-repository";
 import { requireUser } from "@/lib/session";
+import { formatRussianCount } from "@/lib/format/count";
+import { organizationInitial } from "@/lib/format/initials";
 import { ru } from "@/locales/ru";
 
 export default async function OfficeEmployersPage(): Promise<React.ReactElement> {
@@ -31,13 +34,22 @@ export default async function OfficeEmployersPage(): Promise<React.ReactElement>
           <Card key={employer.id}>
             <CardContent className="p-6">
               <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h2 className="font-bold">{employer.name}</h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {ru.office.inn} {employer.inn}
-                  </p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-lg font-bold text-primary">
+                    {organizationInitial(employer.name)}
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="font-bold">{employer.name}</h2>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {ru.office.inn} {employer.inn}
+                    </p>
+                  </div>
                 </div>
-                <Badge
+                <StatusBadge
+                  description={
+                    ru.statusDescriptions.employer[employer.status]
+                  }
+                  label={ru.statusLabels.employer[employer.status]}
                   variant={
                     employer.status === EmployerStatus.ACTIVE
                       ? "success"
@@ -45,27 +57,32 @@ export default async function OfficeEmployersPage(): Promise<React.ReactElement>
                         ? "destructive"
                         : "warning"
                   }
-                >
-                  {ru.statusLabels.employer[employer.status]}
-                </Badge>
+                />
               </div>
               <p className="mt-4 text-sm">
-                {employer.vacancies} {ru.office.vacanciesSuffix}
+                {formatRussianCount(
+                  employer.vacancies,
+                  ru.office.vacanciesForms,
+                )}
               </p>
               <div className="mt-5 flex gap-2">
-                <form action={moderateEmployerAction}>
+                <MutationForm action={moderateEmployerAction}>
                   <input type="hidden" name="id" value={employer.id} />
                   <input
                     type="hidden"
                     name="status"
                     value={EmployerStatus.ACTIVE}
                   />
-                  <Button size="sm" type="submit">
+                  <Button
+                    disabled={employer.status === EmployerStatus.ACTIVE}
+                    size="sm"
+                    type="submit"
+                  >
                     <CheckCircle2 className="h-4 w-4" />
                     {ru.office.activate}
                   </Button>
-                </form>
-                <form action={moderateEmployerAction}>
+                </MutationForm>
+                <MutationForm action={moderateEmployerAction}>
                   <input type="hidden" name="id" value={employer.id} />
                   <input
                     type="hidden"
@@ -76,7 +93,7 @@ export default async function OfficeEmployersPage(): Promise<React.ReactElement>
                     <ShieldBan className="h-4 w-4" />
                     {ru.office.block}
                   </Button>
-                </form>
+                </MutationForm>
               </div>
             </CardContent>
           </Card>
@@ -99,7 +116,9 @@ export default async function OfficeEmployersPage(): Promise<React.ReactElement>
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <Badge
+                <StatusBadge
+                  description={ru.statusDescriptions.vacancy[vacancy.status]}
+                  label={ru.statusLabels.vacancy[vacancy.status]}
                   variant={
                     vacancy.status === VacancyStatus.PUBLISHED
                       ? "success"
@@ -107,10 +126,8 @@ export default async function OfficeEmployersPage(): Promise<React.ReactElement>
                         ? "warning"
                         : "secondary"
                   }
-                >
-                  {ru.statusLabels.vacancy[vacancy.status]}
-                </Badge>
-                <form action={moderateVacancyAction}>
+                />
+                <MutationForm action={moderateVacancyAction}>
                   <input type="hidden" name="id" value={vacancy.id} />
                   <input
                     type="hidden"
@@ -121,8 +138,8 @@ export default async function OfficeEmployersPage(): Promise<React.ReactElement>
                     <CheckCircle2 className="h-4 w-4" />
                     {ru.office.publish}
                   </Button>
-                </form>
-                <form action={moderateVacancyAction}>
+                </MutationForm>
+                <MutationForm action={moderateVacancyAction}>
                   <input type="hidden" name="id" value={vacancy.id} />
                   <input
                     type="hidden"
@@ -137,10 +154,15 @@ export default async function OfficeEmployersPage(): Promise<React.ReactElement>
                   >
                     <Archive className="h-4 w-4" />
                   </Button>
-                </form>
+                </MutationForm>
               </div>
             </div>
           ))}
+          {vacancies.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              {ru.office.noVacanciesForModeration}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
     </div>

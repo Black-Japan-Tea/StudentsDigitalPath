@@ -129,13 +129,7 @@ export async function officeVacanciesForModeration(user: AuthzUser): Promise<
     where: {
       deletedAt: null,
       source: VacancySource.PARTNER,
-      status: {
-        in: [
-          VacancyStatus.MODERATION,
-          VacancyStatus.PUBLISHED,
-          VacancyStatus.ARCHIVED,
-        ],
-      },
+      status: VacancyStatus.MODERATION,
     },
     include: { employer: true },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
@@ -165,7 +159,7 @@ export async function moderateVacancy(
     },
   });
 }
-export async function officeSkills(user: AuthzUser): Promise<{
+export async function officeSkills(user: AuthzUser, query?: string): Promise<{
   skills: {
     id: string;
     name: string;
@@ -193,8 +187,18 @@ export async function officeSkills(user: AuthzUser): Promise<{
       take: 50,
     }),
   ]);
+  const normalizedQuery = query?.trim().toLocaleLowerCase("ru-RU");
+  const visibleSkills = normalizedQuery
+    ? skills.filter(
+        (skill) =>
+          skill.name.toLocaleLowerCase("ru-RU").includes(normalizedQuery) ||
+          skill.aliases.some((alias) =>
+            alias.toLocaleLowerCase("ru-RU").includes(normalizedQuery),
+          ),
+      )
+    : skills;
   return {
-    skills: skills.map((skill) => ({
+    skills: visibleSkills.map((skill) => ({
       id: skill.id,
       name: skill.name,
       category: skill.category,
@@ -290,22 +294,106 @@ export async function updateNorm(
     data: { baselineMinutes: minutes, measuredAt: new Date(), comment },
   });
 }
+interface AdminStudentIdentity {
+  displayName: string;
+  faculty: string;
+  maskedExtId1C: string;
+  program: string;
+}
+
+interface AdminUserItem {
+  active: boolean;
+  createdAt: Date;
+  email: string;
+  id: string;
+  lastLoginAt: Date | null;
+  role: Role;
+  student: AdminStudentIdentity | null;
+}
+
+export interface AdminUsersPage {
+  items: AdminUserItem[];
+  page: number;
+  total: number;
+  totalPages: number;
+}
+
+function maskExternalStudentId(value: string): string {
+  const separatorIndex = value.lastIndexOf("-");
+  const prefix = separatorIndex >= 0 ? value.slice(0, separatorIndex + 1) : "";
+  const identifier = separatorIndex >= 0 ? value.slice(separatorIndex + 1) : value;
+  if (identifier.length <= 2) {
+    return `${prefix}${"•".repeat(identifier.length)}`;
+  }
+  return `${prefix}${"•".repeat(Math.max(3, identifier.length - 2))}${identifier.slice(-2)}`;
+}
+
 export async function adminUsers(
   user: AuthzUser,
-): Promise<{ id: string; email: string; role: Role; active: boolean }[]> {
+  requestedPage = 1,
+  pageSize = 50,
+): Promise<AdminUsersPage> {
   assertCan(user, Action.MANAGE_USERS, { type: ResourceType.USER });
+  const total = await prisma.user.count({ where: { deletedAt: null } });
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, requestedPage), totalPages);
   const users = await prisma.user.findMany({
     where: { deletedAt: null },
-    select: { id: true, email: true, role: true, isActive: true },
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      isActive: true,
+      createdAt: true,
+      lastLoginAt: true,
+      student: {
+        select: {
+          deletedAt: true,
+          extId1C: true,
+          firstName: true,
+          lastName: true,
+          middleName: true,
+          program: {
+            select: {
+              title: true,
+              faculty: { select: { name: true } },
+            },
+          },
+        },
+      },
+    },
     orderBy: [{ role: "asc" }, { email: "asc" }],
-    take: 400,
+    skip: (page - 1) * pageSize,
+    take: pageSize,
   });
-  return users.map((item) => ({
-    id: item.id,
-    email: item.email,
-    role: item.role,
-    active: item.isActive,
-  }));
+  return {
+    items: users.map((item) => ({
+      id: item.id,
+      email: item.email,
+      role: item.role,
+      active: item.isActive,
+      createdAt: item.createdAt,
+      lastLoginAt: item.lastLoginAt,
+      student:
+        item.student && item.student.deletedAt === null
+          ? {
+              displayName: [
+                item.student.lastName,
+                item.student.firstName,
+                item.student.middleName,
+              ]
+                .filter((part): part is string => Boolean(part))
+                .join(" "),
+              faculty: item.student.program.faculty.name,
+              maskedExtId1C: maskExternalStudentId(item.student.extId1C),
+              program: item.student.program.title,
+            }
+          : null,
+    })),
+    page,
+    total,
+    totalPages,
+  };
 }
 
 export async function studentSyncHistory(

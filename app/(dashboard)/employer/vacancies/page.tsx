@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Eye, FilePenLine, Plus, UsersRound } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { listEmployerVacancies } from "@/lib/repositories/employer-repository";
 import { requireUser } from "@/lib/session";
 import { formatDate } from "@/lib/utils";
+import { formatRussianCount } from "@/lib/format/count";
 import { ru } from "@/locales/ru";
 
 export default async function EmployerVacanciesPage(): Promise<React.ReactElement> {
@@ -32,7 +33,9 @@ export default async function EmployerVacanciesPage(): Promise<React.ReactElemen
               <div>
                 <div className="flex flex-wrap items-center gap-3">
                   <h2 className="text-lg font-bold">{vacancy.title}</h2>
-                  <Badge
+                  <StatusBadge
+                    description={ru.statusDescriptions.vacancy[vacancy.status]}
+                    label={ru.statusLabels.vacancy[vacancy.status]}
                     variant={
                       vacancy.status === "PUBLISHED"
                         ? "success"
@@ -40,9 +43,7 @@ export default async function EmployerVacanciesPage(): Promise<React.ReactElemen
                           ? "warning"
                           : "secondary"
                     }
-                  >
-                    {ru.statusLabels.vacancy[vacancy.status]}
-                  </Badge>
+                  />
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">
                   {vacancy.publishedAt
@@ -53,14 +54,20 @@ export default async function EmployerVacanciesPage(): Promise<React.ReactElemen
               <div className="flex flex-wrap items-center gap-4">
                 <span className="flex items-center gap-2 text-sm">
                   <Eye className="h-4 w-4 text-primary" />
-                  {vacancy.views} {ru.employer.viewsSuffix}
+                  {formatRussianCount(vacancy.views, ru.employer.viewsForms)}
                 </span>
                 <span className="flex items-center gap-2 text-sm">
                   <UsersRound className="h-4 w-4 text-primary" />
-                  {vacancy.applications} {ru.employer.applicationsSuffix}
+                  {formatRussianCount(
+                    vacancy.applications,
+                    ru.employer.applicationsForms,
+                  )}
                 </span>
                 <Button asChild size="icon" variant="outline">
-                  <Link href={`/employer/vacancies/${vacancy.id}`}>
+                  <Link
+                    aria-label={`${ru.common.open}: ${vacancy.title}`}
+                    href={`/employer/vacancies/${vacancy.id}`}
+                  >
                     <FilePenLine className="h-4 w-4" />
                   </Link>
                 </Button>

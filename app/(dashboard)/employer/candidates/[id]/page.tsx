@@ -13,15 +13,18 @@ import {
   Sparkles,
 } from "lucide-react";
 import { inviteCandidateAction } from "@/app/(dashboard)/employer/actions";
-import { Badge } from "@/components/ui/badge";
+import { SkillList } from "@/components/profile/skill-list";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { SelectField } from "@/components/ui/select-field";
 import {
   getCandidateDetails,
   listEmployerVacancies,
 } from "@/lib/repositories/employer-repository";
 import { requireUser } from "@/lib/session";
+import { personInitials } from "@/lib/format/initials";
 import { ru } from "@/locales/ru";
 
 interface CandidatePageProps {
@@ -49,7 +52,11 @@ export default async function CandidatePage({
           <Card>
             <CardContent className="flex flex-col gap-5 p-7 sm:flex-row sm:items-center">
               <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-primary/10 text-2xl font-bold text-primary">
-                {candidate.displayName?.slice(0, 1) ?? (
+                {candidate.hiddenSections.includes("identity") ? (
+                  <LockKeyhole className="h-6 w-6" />
+                ) : candidate.displayName ? (
+                  personInitials(candidate.displayName)
+                ) : (
                   <LockKeyhole className="h-6 w-6" />
                 )}
               </div>
@@ -104,13 +111,7 @@ export default async function CandidatePage({
             ) : null}
             {candidate.skills ? (
               <InfoCard title={ru.profile.skills} icon={Sparkles}>
-                <div className="flex flex-wrap gap-2">
-                  {candidate.skills.map((skill) => (
-                    <Badge key={skill.name}>
-                      {skill.name} · {skill.level}
-                    </Badge>
-                  ))}
-                </div>
+                <SkillList skills={candidate.skills} />
               </InfoCard>
             ) : null}
             {candidate.projects ? (
@@ -154,21 +155,20 @@ export default async function CandidatePage({
               <CardTitle>{ru.employer.inviteToPractice}</CardTitle>
             </CardHeader>
             <CardContent>
-              <form action={inviteCandidateAction} className="space-y-4">
+              <MutationForm action={inviteCandidateAction} className="space-y-4">
                 <input type="hidden" name="studentId" value={candidate.id} />
                 <div className="space-y-2">
                   <Label htmlFor="vacancyId">{ru.employer.vacancy}</Label>
-                  <select
-                    className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                  <SelectField
+                    ariaLabel={ru.employer.vacancy}
+                    defaultValue={vacancies[0]?.id ?? ""}
                     id="vacancyId"
                     name="vacancyId"
-                  >
-                    {vacancies.map((vacancy) => (
-                      <option key={vacancy.id} value={vacancy.id}>
-                        {vacancy.title}
-                      </option>
-                    ))}
-                  </select>
+                    options={vacancies.map((vacancy) => ({
+                      value: vacancy.id,
+                      label: vacancy.title,
+                    }))}
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="message">{ru.employer.message}</Label>
@@ -183,7 +183,7 @@ export default async function CandidatePage({
                   <Send className="h-4 w-4" />
                   {ru.employer.invite}
                 </Button>
-              </form>
+              </MutationForm>
               <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
                 {ru.employer.contactsStayHidden}
               </p>

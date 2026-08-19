@@ -12,15 +12,23 @@ import {
 } from "@/app/(dashboard)/resume/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { listResumes } from "@/lib/repositories/resume-repository";
+import { SelectField } from "@/components/ui/select-field";
+import {
+  getResumePublicationState,
+  listResumes,
+} from "@/lib/repositories/resume-repository";
 import { requireUser } from "@/lib/session";
 import { formatDate } from "@/lib/utils";
 import { ru } from "@/locales/ru";
 
 export default async function ResumePage(): Promise<React.ReactElement> {
   const user = await requireUser();
-  const resumes = await listResumes(user);
+  const [resumes, publication] = await Promise.all([
+    listResumes(user),
+    getResumePublicationState(user),
+  ]);
   return (
     <div className="page-shell space-y-6">
       <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
@@ -28,28 +36,32 @@ export default async function ResumePage(): Promise<React.ReactElement> {
           <h1 className="page-heading">{ru.resume.title}</h1>
           <p className="page-subtitle">{ru.resume.subtitle}</p>
         </div>
-        <form action={createResumeAction} className="flex flex-wrap gap-2">
-          <select
-            className="h-11 rounded-lg border border-input bg-card px-3 text-sm"
+        <MutationForm action={createResumeAction} className="flex flex-wrap gap-2">
+          <SelectField
+            ariaLabel={ru.resume.template}
+            className="bg-card"
             name="template"
             defaultValue="GENERAL"
-          >
-            <option value="GENERAL">{ru.resume.generalTemplate}</option>
-            <option value="INTERNSHIP">{ru.resume.internshipTemplate}</option>
-          </select>
-          <select
-            className="h-11 rounded-lg border border-input bg-card px-3 text-sm"
+            options={[
+              { value: "GENERAL", label: ru.resume.generalTemplate },
+              { value: "INTERNSHIP", label: ru.resume.internshipTemplate },
+            ]}
+          />
+          <SelectField
+            ariaLabel={ru.resume.language}
+            className="bg-card"
             name="locale"
             defaultValue="RU"
-          >
-            <option value="RU">{ru.resume.russian}</option>
-            <option value="EN">English</option>
-          </select>
+            options={[
+              { value: "RU", label: ru.resume.russian },
+              { value: "EN", label: ru.resume.english },
+            ]}
+          />
           <Button type="submit">
             <Plus className="h-4 w-4" />
             {ru.resume.create}
           </Button>
-        </form>
+        </MutationForm>
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         {resumes.map((resume) => (
@@ -84,19 +96,29 @@ export default async function ResumePage(): Promise<React.ReactElement> {
                     {ru.common.open}
                   </Link>
                 </Button>
-                <form action={toggleResumePublicationAction}>
+                <MutationForm action={toggleResumePublicationAction}>
                   <input type="hidden" name="resumeId" value={resume.id} />
                   <Button
+                    disabled={!resume.isPublic && !publication.canPublish}
                     type="submit"
                     variant={resume.isPublic ? "secondary" : "default"}
                   >
                     <Globe2 className="h-4 w-4" />
                     {resume.isPublic ? ru.resume.revoke : ru.resume.publish}
                   </Button>
-                </form>
+                </MutationForm>
+                {!resume.isPublic && !publication.canPublish ? (
+                  <p className="basis-full text-xs text-destructive" role="status">
+                    {publication.reason}
+                  </p>
+                ) : null}
                 {resume.isPublic && resume.publicSlug ? (
                   <Button asChild size="icon" variant="ghost">
-                    <Link href={`/cv/${resume.publicSlug}`} target="_blank">
+                    <Link
+                      aria-label={ru.resume.publicLink}
+                      href={`/cv/${resume.publicSlug}`}
+                      target="_blank"
+                    >
                       <ExternalLink className="h-4 w-4" />
                     </Link>
                   </Button>

@@ -1,0 +1,15 @@
+.cache
+.agents
+.vercel
+.env
+.env.*
+!.env.example
+AGENTS.md
+CLAUDE.md
+skills-lock.json
+node_modules
+.next
+coverage
+playwright-report
+test-results
+*.log

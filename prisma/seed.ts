@@ -1,4 +1,6 @@
 import bcrypt from "bcryptjs";
+import { studentNameForOrdinal } from "@/lib/seed/student-name";
+import { skillLevelLabel } from "@/lib/profile/skill-level";
 import {
   AchievementType,
   ApplicationStatus,
@@ -92,47 +94,6 @@ class SeededRandom {
     return mean + standard * deviation;
   }
 }
-
-const firstNames = [
-  "Мария",
-  "Анна",
-  "София",
-  "Полина",
-  "Елена",
-  "Дарья",
-  "Алексей",
-  "Иван",
-  "Михаил",
-  "Дмитрий",
-  "Никита",
-  "Илья",
-] as const;
-
-const lastNames = [
-  "Кузнецова",
-  "Орлова",
-  "Соколова",
-  "Лебедева",
-  "Волкова",
-  "Морозова",
-  "Попов",
-  "Фёдоров",
-  "Смирнов",
-  "Крылов",
-  "Белов",
-  "Макаров",
-] as const;
-
-const middleNames = [
-  "Александровна",
-  "Игоревна",
-  "Сергеевна",
-  "Павловна",
-  "Андреевич",
-  "Михайлович",
-  "Олегович",
-  "Дмитриевич",
-] as const;
 
 const coreSkillNames = [
   "SQL",
@@ -329,6 +290,18 @@ const internshipStatuses = [
   InternshipStatus.EVALUATION,
   InternshipStatus.COMPLETED,
 ] as const;
+
+const applicationStatuses = [
+  ApplicationStatus.NEW,
+  ApplicationStatus.VIEWED,
+  ApplicationStatus.INVITED,
+  ApplicationStatus.ACCEPTED,
+  ApplicationStatus.REJECTED,
+] as const;
+
+const DEMO_APPLICATION_COUNT = applicationStatuses.length;
+const DEMO_INVITATION_COUNT = 4;
+const DEMO_INTERNSHIP_COUNT = 5;
 
 function resumeSeedId(
   ordinal: number,
@@ -592,23 +565,80 @@ async function upsertStudents(
 ): Promise<SeedStudent[]> {
   const now = new Date();
   const demoStudentEmail = "student@demo.vavt.ru";
-
-  for (let index = 0; index < 320; index += 1) {
-    const ordinal = index + 1;
+  const languageLevels = [
+    LanguageLevel.B1,
+    LanguageLevel.B2,
+    LanguageLevel.C1,
+  ] as const;
+  const studentPlans = Array.from({ length: 320 }, (_, index) => {
     const program = programs[index % programs.length];
     if (!program) {
       throw new Error("Не найдена образовательная программа");
     }
     const isMaster = program.level === ProgramLevel.MASTER;
     const course = isMaster ? (index % 2) + 1 : (index % 2) + 3;
-    const firstName = index === 0 ? "Мария" : random.pick(firstNames);
-    const lastName = index === 0 ? "Кузнецова" : random.pick(lastNames);
-    const middleName = index === 0 ? "Александровна" : random.pick(middleNames);
+    const gpa = index === 0 ? 4.7 : clamp(random.normal(4.2, 0.5), 2.5, 5);
+    const studentSkills = random.sample(skills, random.int(5, 12));
+    const skillLevels = studentSkills.map(() => ({
+      update: random.int(1, 3),
+      create: random.int(1, 3),
+    }));
+    const languageUpdateLevel =
+      index === 0 ? LanguageLevel.C1 : random.pick(languageLevels);
+    const languageCreateLevel =
+      index === 0 ? LanguageLevel.C1 : random.pick(languageLevels);
+    const disciplineTitles = program.code.startsWith("40")
+      ? ["Международное публичное право", "Гражданское право", "Право ВТО"]
+      : ["Мировая экономика", "Эконометрика", "Международная торговля"];
+    const disciplineGrades = disciplineTitles.map((_, disciplineIndex) => ({
+      update:
+        disciplineIndex === 0 && index === 0
+          ? "5"
+          : String(random.int(4, 5)),
+      create:
+        disciplineIndex === 0 && index === 0
+          ? "5"
+          : String(random.int(4, 5)),
+    }));
+
+    return {
+      course,
+      disciplineGrades,
+      disciplineTitles,
+      gpa,
+      isMaster,
+      languageCreateLevel,
+      languageUpdateLevel,
+      program,
+      skillLevels,
+      studentSkills,
+    };
+  });
+
+  const upsertStudent = async (index: number): Promise<void> => {
+    const plan = studentPlans[index];
+    if (!plan) {
+      throw new Error(`Не найден план синтетических данных студента ${index + 1}`);
+    }
+    const {
+      course,
+      disciplineGrades,
+      disciplineTitles,
+      gpa,
+      isMaster,
+      languageCreateLevel,
+      languageUpdateLevel,
+      program,
+      skillLevels,
+      studentSkills,
+    } = plan;
+    const ordinal = index + 1;
+    const generatedName = studentNameForOrdinal(ordinal);
+    const { firstName, lastName, middleName } = generatedName;
     const email =
       index === 0
         ? demoStudentEmail
         : `student${String(ordinal).padStart(3, "0")}@demo.vavt.ru`;
-    const gpa = index === 0 ? 4.7 : clamp(random.normal(4.2, 0.5), 2.5, 5);
     const extId1C = `VAVT-${String(ordinal).padStart(5, "0")}`;
     const user = await prisma.user.upsert({
       where: { email },
@@ -656,209 +686,14 @@ async function upsertStudents(
       },
     });
 
-    await prisma.privacySettings.upsert({
-      where: { studentId: student.id },
-      update: {
-        mode:
-          index === 0
-            ? PrivacyMode.PUBLIC
-            : index % 17 === 0
-              ? PrivacyMode.PRIVATE
-              : PrivacyMode.ANONYMOUS,
-        sections: privacySections,
-        deletedAt: null,
-      },
-      create: {
-        studentId: student.id,
-        mode:
-          index === 0
-            ? PrivacyMode.PUBLIC
-            : index % 17 === 0
-              ? PrivacyMode.PRIVATE
-              : PrivacyMode.ANONYMOUS,
-        sections: privacySections,
-      },
-    });
-
-    for (const consentType of Object.values(ConsentType)) {
-      const consentId = `consent-${ordinal}-${consentType}`;
-      await prisma.consent.upsert({
-        where: { id: consentId },
-        update: {
-          acceptedAt: now,
-          revokedAt: null,
-          version: "1.0",
-          ip: "127.0.0.1",
-          deletedAt: null,
-        },
-        create: {
-          id: consentId,
-          studentId: student.id,
-          type: consentType,
-          version: "1.0",
-          acceptedAt: now,
-          ip: "127.0.0.1",
-        },
-      });
-    }
-
-    const studentSkills = random.sample(skills, random.int(5, 12));
-    for (const [skillIndex, skill] of studentSkills.entries()) {
-      await prisma.studentSkill.upsert({
-        where: {
-          studentId_skillId: { studentId: student.id, skillId: skill.id },
-        },
-        update: {
-          level: random.int(1, 3),
-          origin:
-            skillIndex % 3 === 0
-              ? StudentSkillOrigin.COURSE
-              : StudentSkillOrigin.SELF,
-          verifiedAt: skillIndex % 3 === 0 ? now : null,
-          deletedAt: null,
-        },
-        create: {
-          studentId: student.id,
-          skillId: skill.id,
-          level: random.int(1, 3),
-          origin:
-            skillIndex % 3 === 0
-              ? StudentSkillOrigin.COURSE
-              : StudentSkillOrigin.SELF,
-          verifiedAt: skillIndex % 3 === 0 ? now : null,
-        },
-      });
-    }
-
     const languageId = `language-${ordinal}-en`;
-    await prisma.studentLanguage.upsert({
-      where: { id: languageId },
-      update: {
-        level:
-          index === 0
-            ? LanguageLevel.C1
-            : random.pick([
-                LanguageLevel.B1,
-                LanguageLevel.B2,
-                LanguageLevel.C1,
-              ]),
-        isVerified: true,
-        deletedAt: null,
-      },
-      create: {
-        id: languageId,
-        studentId: student.id,
-        language: "Английский",
-        level:
-          index === 0
-            ? LanguageLevel.C1
-            : random.pick([
-                LanguageLevel.B1,
-                LanguageLevel.B2,
-                LanguageLevel.C1,
-              ]),
-        isVerified: true,
-        source: StudentDataSource.ONE_C,
-      },
-    });
-
-    const disciplineTitles = program.code.startsWith("40")
-      ? ["Международное публичное право", "Гражданское право", "Право ВТО"]
-      : ["Мировая экономика", "Эконометрика", "Международная торговля"];
-    for (const [disciplineIndex, title] of disciplineTitles.entries()) {
-      await prisma.studentDiscipline.upsert({
-        where: { id: `discipline-${ordinal}-${disciplineIndex + 1}` },
-        update: {
-          title,
-          grade:
-            disciplineIndex === 0 && index === 0
-              ? "5"
-              : String(random.int(4, 5)),
-          deletedAt: null,
-        },
-        create: {
-          id: `discipline-${ordinal}-${disciplineIndex + 1}`,
-          studentId: student.id,
-          title,
-          semester: Math.max(1, course * 2 - disciplineIndex),
-          grade:
-            disciplineIndex === 0 && index === 0
-              ? "5"
-              : String(random.int(4, 5)),
-          gradeType: GradeType.EXAM,
-          credits: 4,
-          source: StudentDataSource.ONE_C,
-        },
-      });
-    }
-
-    await prisma.studentWork.upsert({
-      where: { id: `work-${ordinal}` },
-      update: {
-        title: `Исследование по направлению «${program.title}»`,
-        deletedAt: null,
-      },
-      create: {
-        id: `work-${ordinal}`,
-        studentId: student.id,
-        type: isMaster ? StudentWorkType.THESIS : StudentWorkType.COURSEWORK,
-        title: `Исследование по направлению «${program.title}»`,
-        supervisorName: "Научный руководитель ВАВТ",
-        year: 2026,
-        grade: "5",
-        source: StudentDataSource.ONE_C,
-      },
-    });
-
-    if (index < 128) {
-      const projectSkills = studentSkills.slice(0, 3).map((skill) => skill.id);
-      await prisma.studentProject.upsert({
-        where: { id: `project-${ordinal}` },
-        update: { skillIds: projectSkills, deletedAt: null },
-        create: {
-          id: `project-${ordinal}`,
-          studentId: student.id,
-          title:
-            index === 0
-              ? "Экспортная стратегия для технологической компании"
-              : `Проектная работа №${ordinal}`,
-          description:
-            "Командный прикладной проект на данных синтетической компании.",
-          role: index % 3 === 0 ? "Аналитик" : "Участник проектной команды",
-          periodFrom: new Date("2025-09-01T00:00:00+03:00"),
-          periodTo: new Date("2026-02-28T00:00:00+03:00"),
-          url: null,
-          skillIds: projectSkills,
-        },
-      });
-    }
-
-    if (index < 300) {
-      await prisma.studentAchievement.upsert({
-        where: { id: `achievement-${ordinal}` },
-        update: { deletedAt: null },
-        create: {
-          id: `achievement-${ordinal}`,
-          studentId: student.id,
-          title:
-            index === 0
-              ? "Финалист кейс-чемпионата по ВЭД"
-              : `Участник студенческой конференции №${ordinal}`,
-          type:
-            index === 0
-              ? AchievementType.CASE_CHAMPIONSHIP
-              : AchievementType.CONFERENCE,
-          date: new Date("2026-03-15T00:00:00+03:00"),
-          evidenceUrl: null,
-        },
-      });
-    }
-
-    for (const template of [
+    const projectSkills = studentSkills.slice(0, 3).map((skill) => skill.id);
+    const resumeWrites = [
       ResumeTemplate.GENERAL,
       ResumeTemplate.INTERNSHIP,
-    ] as const) {
-      for (const locale of [ResumeLocale.RU, ResumeLocale.EN] as const) {
+    ].flatMap((template) =>
+      [ResumeLocale.RU, ResumeLocale.EN].map(
+        async (locale): Promise<void> => {
         const resumeId = resumeSeedId(ordinal, template, locale);
         const publicSlug =
           index === 0 &&
@@ -877,7 +712,9 @@ async function upsertStudents(
               ? "Студент ВАВТ с опытом проектной аналитики."
               : "VAVT student with project analytics experience.",
           education: `${program.code} · ${program.title}`,
-          skills: studentSkills.map((skill) => `${skill.name} · 2/3`),
+          skills: studentSkills.map(
+            (skill) => `${skill.name} · ${skillLevelLabel(2)}`,
+          ),
           languages: [
             `Английский · ${index === 0 ? LanguageLevel.C1 : LanguageLevel.B2}`,
           ],
@@ -936,14 +773,226 @@ async function upsertStudents(
             comment: "Сформировано из цифрового профиля",
           },
         });
-      }
-    }
+        },
+      ),
+    );
+
+    // Дочерние записи одного студента независимы; параллельный upsert сокращает
+    // холодный Docker seed, не меняя порядок генерации синтетических значений.
+    await Promise.all([
+      prisma.privacySettings.upsert({
+        where: { studentId: student.id },
+        update: {
+          mode:
+            index === 0
+              ? PrivacyMode.PUBLIC
+              : index % 17 === 0
+                ? PrivacyMode.PRIVATE
+                : PrivacyMode.ANONYMOUS,
+          sections: privacySections,
+          deletedAt: null,
+        },
+        create: {
+          studentId: student.id,
+          mode:
+            index === 0
+              ? PrivacyMode.PUBLIC
+              : index % 17 === 0
+                ? PrivacyMode.PRIVATE
+                : PrivacyMode.ANONYMOUS,
+          sections: privacySections,
+        },
+      }),
+      ...Object.values(ConsentType).map((consentType) => {
+        const consentId = `consent-${ordinal}-${consentType}`;
+        return prisma.consent.upsert({
+          where: { id: consentId },
+          update: {
+            acceptedAt: now,
+            revokedAt: null,
+            version: "1.0",
+            ip: "127.0.0.1",
+            deletedAt: null,
+          },
+          create: {
+            id: consentId,
+            studentId: student.id,
+            type: consentType,
+            version: "1.0",
+            acceptedAt: now,
+            ip: "127.0.0.1",
+          },
+        });
+      }),
+      ...studentSkills.map((skill, skillIndex) => {
+        const levels = skillLevels[skillIndex];
+        if (!levels) {
+          throw new Error(`Не найдены уровни навыка студента ${ordinal}`);
+        }
+        return prisma.studentSkill.upsert({
+          where: {
+            studentId_skillId: { studentId: student.id, skillId: skill.id },
+          },
+          update: {
+            level: levels.update,
+            origin:
+              skillIndex % 3 === 0
+                ? StudentSkillOrigin.COURSE
+                : StudentSkillOrigin.SELF,
+            verifiedAt: skillIndex % 3 === 0 ? now : null,
+            deletedAt: null,
+          },
+          create: {
+            studentId: student.id,
+            skillId: skill.id,
+            level: levels.create,
+            origin:
+              skillIndex % 3 === 0
+                ? StudentSkillOrigin.COURSE
+                : StudentSkillOrigin.SELF,
+            verifiedAt: skillIndex % 3 === 0 ? now : null,
+          },
+        });
+      }),
+      prisma.studentLanguage.upsert({
+        where: { id: languageId },
+        update: {
+          level: languageUpdateLevel,
+          isVerified: true,
+          deletedAt: null,
+        },
+        create: {
+          id: languageId,
+          studentId: student.id,
+          language: "Английский",
+          level: languageCreateLevel,
+          isVerified: true,
+          source: StudentDataSource.ONE_C,
+        },
+      }),
+      ...disciplineTitles.map((title, disciplineIndex) => {
+        const grades = disciplineGrades[disciplineIndex];
+        if (!grades) {
+          throw new Error(`Не найдены оценки дисциплины студента ${ordinal}`);
+        }
+        return prisma.studentDiscipline.upsert({
+          where: { id: `discipline-${ordinal}-${disciplineIndex + 1}` },
+          update: {
+            title,
+            grade: grades.update,
+            deletedAt: null,
+          },
+          create: {
+            id: `discipline-${ordinal}-${disciplineIndex + 1}`,
+            studentId: student.id,
+            title,
+            semester: Math.max(1, course * 2 - disciplineIndex),
+            grade: grades.create,
+            gradeType: GradeType.EXAM,
+            credits: 4,
+            source: StudentDataSource.ONE_C,
+          },
+        });
+      }),
+      prisma.studentWork.upsert({
+        where: { id: `work-${ordinal}` },
+        update: {
+          title: `Исследование по направлению «${program.title}»`,
+          deletedAt: null,
+        },
+        create: {
+          id: `work-${ordinal}`,
+          studentId: student.id,
+          type: isMaster ? StudentWorkType.THESIS : StudentWorkType.COURSEWORK,
+          title: `Исследование по направлению «${program.title}»`,
+          supervisorName: "Научный руководитель ВАВТ",
+          year: 2026,
+          grade: "5",
+          source: StudentDataSource.ONE_C,
+        },
+      }),
+      ...(index < 128
+        ? [
+            prisma.studentProject.upsert({
+              where: { id: `project-${ordinal}` },
+              update: { skillIds: projectSkills, deletedAt: null },
+              create: {
+                id: `project-${ordinal}`,
+                studentId: student.id,
+                title:
+                  index === 0
+                    ? "Экспортная стратегия для технологической компании"
+                    : `Проектная работа №${ordinal}`,
+                description:
+                  "Командный прикладной проект на данных синтетической компании.",
+                role:
+                  index % 3 === 0 ? "Аналитик" : "Участник проектной команды",
+                periodFrom: new Date("2025-09-01T00:00:00+03:00"),
+                periodTo: new Date("2026-02-28T00:00:00+03:00"),
+                url: null,
+                skillIds: projectSkills,
+              },
+            }),
+          ]
+        : []),
+      ...(index < 300
+        ? [
+            prisma.studentAchievement.upsert({
+              where: { id: `achievement-${ordinal}` },
+              update: { deletedAt: null },
+              create: {
+                id: `achievement-${ordinal}`,
+                studentId: student.id,
+                title:
+                  index === 0
+                    ? "Финалист кейс-чемпионата по ВЭД"
+                    : `Участник студенческой конференции №${ordinal}`,
+                type:
+                  index === 0
+                    ? AchievementType.CASE_CHAMPIONSHIP
+                    : AchievementType.CONFERENCE,
+                date: new Date("2026-03-15T00:00:00+03:00"),
+                evidenceUrl: null,
+              },
+            }),
+          ]
+        : []),
+      ...resumeWrites,
+    ]);
+  };
+
+  const studentSeedConcurrency = 16;
+  for (let offset = 0; offset < studentPlans.length; offset += studentSeedConcurrency) {
+    const batchSize = Math.min(
+      studentSeedConcurrency,
+      studentPlans.length - offset,
+    );
+    await Promise.all(
+      Array.from({ length: batchSize }, (_, batchIndex) =>
+        upsertStudent(offset + batchIndex),
+      ),
+    );
   }
 
   return prisma.student.findMany({
     orderBy: { extId1C: "asc" },
     include: { program: true, resumes: true, skills: true },
   });
+}
+
+async function repairStudentNames(): Promise<void> {
+  const students = await prisma.student.findMany({
+    where: { deletedAt: null },
+    select: { id: true, extId1C: true },
+  });
+  for (const student of students) {
+    const ordinal = Number.parseInt(student.extId1C.replace(/\D/g, ""), 10);
+    if (!Number.isInteger(ordinal) || ordinal < 1) continue;
+    await prisma.student.update({
+      where: { id: student.id },
+      data: studentNameForOrdinal(ordinal),
+    });
+  }
 }
 
 async function upsertVacancies(
@@ -1080,7 +1129,7 @@ async function upsertFunnel(
   }
 
   for (let index = 0; index < 60; index += 1) {
-    const student = students[index];
+    const student = students[index < DEMO_APPLICATION_COUNT ? 0 : index];
     const vacancy = vacancies[(index * 5 + 1) % vacancies.length];
     const resume = student?.resumes.find(
       (item) => item.locale === ResumeLocale.RU,
@@ -1088,14 +1137,10 @@ async function upsertFunnel(
     if (!student || !vacancy || !resume) {
       throw new Error("Не найдены данные для отклика");
     }
-    const status =
-      index < 12
-        ? ApplicationStatus.ACCEPTED
-        : index < 24
-          ? ApplicationStatus.INVITED
-          : index < 42
-            ? ApplicationStatus.VIEWED
-            : ApplicationStatus.NEW;
+    const status = applicationStatuses[index % applicationStatuses.length];
+    if (!status) {
+      throw new Error("Не определён статус отклика");
+    }
     await prisma.application.upsert({
       where: {
         vacancyId_studentId: { vacancyId: vacancy.id, studentId: student.id },
@@ -1119,15 +1164,22 @@ async function upsertFunnel(
   }
 
   for (let index = 0; index < 24; index += 1) {
-    const student = students[index + 80];
+    const student = students[
+      index < DEMO_INVITATION_COUNT ? 0 : index + 80
+    ];
     const vacancy = vacancies[(index * 3) % vacancies.length];
     if (!student || !vacancy) {
       throw new Error("Не найдены данные для приглашения");
     }
+    const status =
+      index % 3 === 0 ? InvitationStatus.ACCEPTED : InvitationStatus.SENT;
     await prisma.invitation.upsert({
       where: { id: `invitation-${String(index + 1).padStart(3, "0")}` },
       update: {
-        status: index < 8 ? InvitationStatus.ACCEPTED : InvitationStatus.SENT,
+        studentId: student.id,
+        vacancyId: vacancy.id,
+        employerId: vacancy.employerId,
+        status,
         deletedAt: null,
       },
       create: {
@@ -1137,7 +1189,7 @@ async function upsertFunnel(
         vacancyId: vacancy.id,
         message:
           "Приглашаем познакомиться с командой и обсудить задачи стажировки.",
-        status: index < 8 ? InvitationStatus.ACCEPTED : InvitationStatus.SENT,
+        status,
       },
     });
   }
@@ -1150,6 +1202,19 @@ function stepIndexForStatus(status: InternshipStatus): number {
   return index < 0 ? 0 : index;
 }
 
+function internshipStatusForIndex(index: number): InternshipStatus {
+  const status =
+    index === 0
+      ? InternshipStatus.DEPT_REVIEW
+      : index <= 50
+        ? internshipStatuses[4 + (index % 5)]
+        : internshipStatuses[index % 4];
+  if (!status) {
+    throw new Error("Не определён статус стажировки");
+  }
+  return status;
+}
+
 async function upsertInternships(
   students: SeedStudent[],
   vacancies: Awaited<ReturnType<typeof upsertVacancies>>,
@@ -1157,26 +1222,22 @@ async function upsertInternships(
 ): Promise<void> {
   const now = new Date("2026-08-12T12:00:00+03:00");
   for (let index = 0; index < 55; index += 1) {
-    const student = students[index + 10];
+    const student = students[index < DEMO_INTERNSHIP_COUNT ? 0 : index + 10];
     const vacancy = vacancies[index % vacancies.length];
     const employer = employers[index % employers.length];
     if (!student || !vacancy || !employer) {
       throw new Error("Не найдены данные для стажировки");
     }
-    const status =
-      index === 0
-        ? InternshipStatus.DEPT_REVIEW
-        : index <= 50
-          ? internshipStatuses[4 + (index % 5)]
-          : internshipStatuses[index % 4];
-    if (!status) {
-      throw new Error("Не определён статус стажировки");
-    }
+    const status = internshipStatusForIndex(index);
     const isOverdue = index >= 52;
     const id = `internship-${String(index + 1).padStart(3, "0")}`;
     await prisma.internship.upsert({
       where: { id },
       update: {
+        studentId: student.id,
+        employerId: employer.id,
+        vacancyId: vacancy.id,
+        positionTitle: vacancy.title,
         status,
         currentStepIndex: stepIndexForStatus(status),
         slaDueAt: isOverdue
@@ -1309,6 +1370,62 @@ async function repairDemoInternshipHistory(): Promise<void> {
   }
 }
 
+async function upsertDemoIntegrationRuns(): Promise<void> {
+  const runs: Prisma.IntegrationRunUncheckedCreateInput[] = [
+    {
+      id: "integration-reference-1c",
+      source: IntegrationSource.ONE_C,
+      startedAt: new Date("2026-08-12T02:00:00+03:00"),
+      finishedAt: new Date("2026-08-12T02:00:12+03:00"),
+      status: IntegrationStatus.SUCCESS,
+      recordsIn: 320,
+      created: 0,
+      updated: 0,
+      skipped: 320,
+      errorsJson: [],
+      diffReportPath: "/storage/integrations/reference-diff.json",
+    },
+    {
+      id: "integration-demo-1c-previous",
+      source: IntegrationSource.ONE_C,
+      startedAt: new Date("2026-08-10T02:00:00+03:00"),
+      finishedAt: new Date("2026-08-10T02:00:18+03:00"),
+      status: IntegrationStatus.SUCCESS,
+      recordsIn: 320,
+      created: 0,
+      updated: 5,
+      skipped: 315,
+      errorsJson: [],
+      diffReportPath: "/storage/integrations/demo-diff-2026-08-10.json",
+    },
+    {
+      id: "integration-demo-hh",
+      source: IntegrationSource.HH,
+      startedAt: new Date("2026-08-11T03:00:00+03:00"),
+      finishedAt: new Date("2026-08-11T03:00:08+03:00"),
+      status: IntegrationStatus.SUCCESS,
+      recordsIn: 40,
+      created: 40,
+      updated: 0,
+      skipped: 0,
+      errorsJson: [],
+      diffReportPath: null,
+    },
+  ];
+
+  for (const run of runs) {
+    const { id, ...data } = run;
+    if (!id) {
+      throw new Error("У демонстрационного запуска интеграции отсутствует id");
+    }
+    await prisma.integrationRun.upsert({
+      where: { id },
+      update: { ...data, deletedAt: null },
+      create: { id, ...data },
+    });
+  }
+}
+
 async function upsertLaborNormsAndIntegration(): Promise<void> {
   const normTitles = [
     "Подготовка заявления",
@@ -1348,32 +1465,7 @@ async function upsertLaborNormsAndIntegration(): Promise<void> {
     });
   }
 
-  await prisma.integrationRun.upsert({
-    where: { id: "integration-reference-1c" },
-    update: {
-      status: IntegrationStatus.SUCCESS,
-      recordsIn: 320,
-      created: 0,
-      updated: 0,
-      skipped: 320,
-      errorsJson: [],
-      diffReportPath: "/storage/integrations/reference-diff.json",
-      deletedAt: null,
-    },
-    create: {
-      id: "integration-reference-1c",
-      source: IntegrationSource.ONE_C,
-      startedAt: new Date("2026-08-12T02:00:00+03:00"),
-      finishedAt: new Date("2026-08-12T02:00:12+03:00"),
-      status: IntegrationStatus.SUCCESS,
-      recordsIn: 320,
-      created: 0,
-      updated: 0,
-      skipped: 320,
-      errorsJson: [],
-      diffReportPath: "/storage/integrations/reference-diff.json",
-    },
-  });
+  await upsertDemoIntegrationRuns();
 
   await prisma.systemSetting.upsert({
     where: { key: "staff_in_scope" },
@@ -1399,44 +1491,270 @@ async function upsertLaborNormsAndIntegration(): Promise<void> {
   }
 }
 
-async function upsertDemoAccessLog(
-  students: SeedStudent[],
-  employers: Awaited<ReturnType<typeof prisma.employer.findMany>>,
-): Promise<void> {
-  const student = students[0];
-  const employer = employers.find((item) => item.inn === "7709506273");
+async function upsertDemoPresentationActivity(): Promise<void> {
+  const student = await prisma.student.findUnique({
+    where: { extId1C: "VAVT-00001" },
+  });
+  const employer = await prisma.employer.findUnique({
+    where: { inn: "7709506273" },
+  });
   const viewer = await prisma.user.findUnique({
     where: { email: "employer@demo.vavt.ru" },
   });
   if (!student || !employer || !viewer) {
     throw new Error("Не найдены данные для журнала доступа");
   }
-  await prisma.profileAccessLog.upsert({
-    where: { id: "profile-access-demo" },
-    update: { at: new Date("2026-08-11T14:20:00+03:00"), deletedAt: null },
-    create: {
+  const accessEvents = [
+    {
       id: "profile-access-demo",
-      studentId: student.id,
-      viewerUserId: viewer.id,
-      viewerRole: Role.EMPLOYER,
-      employerId: employer.id,
-      sections: ["identity", "program", "gpa", "skills", "projects"],
       context: ProfileAccessContext.SEARCH,
+      sections: ["identity", "program", "gpa", "skills", "projects"],
       at: new Date("2026-08-11T14:20:00+03:00"),
     },
-  });
-  await prisma.notification.upsert({
-    where: { id: "notification-demo-student" },
-    update: { readAt: null, deletedAt: null },
-    create: {
+    {
+      id: "profile-access-demo-application",
+      context: ProfileAccessContext.APPLICATION,
+      sections: ["identity", "program", "gpa", "skills"],
+      at: new Date("2026-08-10T11:40:00+03:00"),
+    },
+    {
+      id: "profile-access-demo-invitation",
+      context: ProfileAccessContext.INVITATION,
+      sections: ["identity", "program", "skills", "projects"],
+      at: new Date("2026-08-09T16:05:00+03:00"),
+    },
+  ] as const;
+  for (const event of accessEvents) {
+    await prisma.profileAccessLog.upsert({
+      where: { id: event.id },
+      update: {
+        studentId: student.id,
+        viewerUserId: viewer.id,
+        viewerRole: Role.EMPLOYER,
+        employerId: employer.id,
+        sections: [...event.sections],
+        context: event.context,
+        at: event.at,
+        deletedAt: null,
+      },
+      create: {
+        id: event.id,
+        studentId: student.id,
+        viewerUserId: viewer.id,
+        viewerRole: Role.EMPLOYER,
+        employerId: employer.id,
+        sections: [...event.sections],
+        context: event.context,
+        at: event.at,
+      },
+    });
+  }
+
+  const notifications = [
+    {
       id: "notification-demo-student",
-      userId: student.userId,
       type: NotificationType.INVITATION,
       title: "Новое приглашение",
       body: "Работодатель приглашает вас обсудить стажировку.",
       linkUrl: "/applications",
     },
-  });
+    {
+      id: "notification-demo-student-application",
+      type: NotificationType.APPLICATION,
+      title: "Статус отклика обновлён",
+      body: "Работодатель просмотрел отклик на демонстрационную вакансию.",
+      linkUrl: "/applications",
+    },
+    {
+      id: "notification-demo-student-internship",
+      type: NotificationType.INTERNSHIP,
+      title: "Этап стажировки обновлён",
+      body: "В демонстрационном кейсе появился новый этап согласования.",
+      linkUrl: "/internships",
+    },
+  ] as const;
+  for (const notification of notifications) {
+    await prisma.notification.upsert({
+      where: { id: notification.id },
+      update: {
+        type: notification.type,
+        title: notification.title,
+        body: notification.body,
+        linkUrl: notification.linkUrl,
+        readAt: null,
+        deletedAt: null,
+      },
+      create: {
+        ...notification,
+        userId: student.userId,
+      },
+    });
+  }
+
+  const syncChanges = [
+    {
+      id: "student-sync-demo-gpa",
+      field: "gpa",
+      oldValue: "4.65",
+      newValue: "4.70",
+      createdAt: new Date("2026-08-12T02:00:04+03:00"),
+    },
+    {
+      id: "student-sync-demo-course",
+      field: "course",
+      oldValue: "3",
+      newValue: "4",
+      createdAt: new Date("2026-08-12T02:00:06+03:00"),
+    },
+    {
+      id: "student-sync-demo-group",
+      field: "groupCode",
+      oldValue: "Э-301",
+      newValue: "Э-401",
+      createdAt: new Date("2026-08-12T02:00:08+03:00"),
+    },
+  ] as const;
+  for (const change of syncChanges) {
+    await prisma.studentSyncChange.upsert({
+      where: { id: change.id },
+      update: {
+        studentId: student.id,
+        field: change.field,
+        oldValue: change.oldValue,
+        newValue: change.newValue,
+        runId: "seed-reference-1c",
+        createdAt: change.createdAt,
+        deletedAt: null,
+      },
+      create: {
+        ...change,
+        studentId: student.id,
+        runId: "seed-reference-1c",
+      },
+    });
+  }
+}
+
+async function ensureDemoStudentPipelineCoverage(): Promise<void> {
+  const [students, vacancies] = await Promise.all([
+    prisma.student.findMany({
+      where: { deletedAt: null },
+      orderBy: { extId1C: "asc" },
+      include: { resumes: { where: { deletedAt: null } } },
+    }),
+    prisma.vacancy.findMany({
+      where: { deletedAt: null },
+      orderBy: { id: "asc" },
+    }),
+  ]);
+  const demoStudent = students[0];
+  const demoResume = demoStudent?.resumes.find(
+    (resume) =>
+      resume.template === ResumeTemplate.GENERAL &&
+      resume.locale === ResumeLocale.RU,
+  );
+  if (!demoStudent || !demoResume || vacancies.length !== 42) {
+    throw new Error(
+      "Не найден нормативный набор для демонстрационного контура студента",
+    );
+  }
+
+  for (let index = 0; index < DEMO_APPLICATION_COUNT; index += 1) {
+    const vacancy = vacancies[(index * 5 + 1) % vacancies.length];
+    const legacyStudent = students[index];
+    const status = applicationStatuses[index];
+    if (!vacancy || !legacyStudent || !status) {
+      throw new Error("Не найден исходный отклик демонстрационного набора");
+    }
+    const desiredApplication = await prisma.application.findUnique({
+      where: {
+        vacancyId_studentId: {
+          vacancyId: vacancy.id,
+          studentId: demoStudent.id,
+        },
+      },
+    });
+    if (desiredApplication) {
+      await prisma.application.update({
+        where: { id: desiredApplication.id },
+        data: {
+          resumeId: demoResume.id,
+          status,
+          statusChangedAt: new Date("2026-08-12T12:00:00+03:00"),
+          deletedAt: null,
+        },
+      });
+      continue;
+    }
+
+    const legacyApplication = await prisma.application.findUnique({
+      where: {
+        vacancyId_studentId: {
+          vacancyId: vacancy.id,
+          studentId: legacyStudent.id,
+        },
+      },
+    });
+    if (!legacyApplication) {
+      throw new Error(
+        `Не найден отклик №${index + 1} для переноса в демонстрационный профиль`,
+      );
+    }
+    await prisma.application.update({
+      where: { id: legacyApplication.id },
+      data: {
+        studentId: demoStudent.id,
+        resumeId: demoResume.id,
+        status,
+        statusChangedAt: new Date("2026-08-12T12:00:00+03:00"),
+        deletedAt: null,
+      },
+    });
+  }
+
+  for (let index = 0; index < DEMO_INVITATION_COUNT; index += 1) {
+    const id = `invitation-${String(index + 1).padStart(3, "0")}`;
+    const invitation = await prisma.invitation.findUnique({ where: { id } });
+    if (!invitation) {
+      throw new Error(`Не найдено демонстрационное приглашение ${id}`);
+    }
+    await prisma.invitation.update({
+      where: { id },
+      data: {
+        studentId: demoStudent.id,
+        status:
+          index % 3 === 0 ? InvitationStatus.ACCEPTED : InvitationStatus.SENT,
+        deletedAt: null,
+      },
+    });
+  }
+
+  for (let index = 0; index < DEMO_INTERNSHIP_COUNT; index += 1) {
+    const id = `internship-${String(index + 1).padStart(3, "0")}`;
+    const internship = await prisma.internship.findUnique({ where: { id } });
+    if (!internship) {
+      throw new Error(`Не найдена демонстрационная стажировка ${id}`);
+    }
+    const status = internshipStatusForIndex(index);
+    await prisma.internship.update({
+      where: { id },
+      data: {
+        studentId: demoStudent.id,
+        status,
+        currentStepIndex: stepIndexForStatus(status),
+        slaDueAt: new Date("2026-09-01T18:00:00+03:00"),
+        closedAt:
+          status === InternshipStatus.COMPLETED
+            ? new Date("2026-08-12T12:00:00+03:00")
+            : null,
+        deletedAt: null,
+      },
+    });
+    await prisma.internshipEvent.updateMany({
+      where: { internshipId: id, deletedAt: null },
+      data: { actorUserId: demoStudent.userId },
+    });
+  }
 }
 
 async function main(): Promise<void> {
@@ -1458,6 +1776,7 @@ async function main(): Promise<void> {
     existingSkills === 200 &&
     existingInternships === 55
   ) {
+    await repairStudentNames();
     const studentsWithoutAchievement = await prisma.student.findMany({
       where: {
         deletedAt: null,
@@ -1468,12 +1787,27 @@ async function main(): Promise<void> {
     });
     for (const student of studentsWithoutAchievement) {
       const ordinal = Number.parseInt(student.extId1C.replace(/\D/g, ""), 10);
-      await prisma.studentAchievement.create({
-        data: {
+      const isDemoStudent = ordinal === 1;
+      const title = isDemoStudent
+        ? "Финалист кейс-чемпионата по ВЭД"
+        : `Участник студенческой конференции №${ordinal}`;
+      const type = isDemoStudent
+        ? AchievementType.CASE_CHAMPIONSHIP
+        : AchievementType.CONFERENCE;
+      await prisma.studentAchievement.upsert({
+        where: { id: `achievement-${ordinal}` },
+        update: {
+          studentId: student.id,
+          title,
+          type,
+          date: new Date("2026-03-15T00:00:00+03:00"),
+          deletedAt: null,
+        },
+        create: {
           id: `achievement-${ordinal}`,
           studentId: student.id,
-          title: `Участник студенческой конференции №${ordinal}`,
-          type: AchievementType.CONFERENCE,
+          title,
+          type,
           date: new Date("2026-03-15T00:00:00+03:00"),
         },
       });
@@ -1554,7 +1888,8 @@ async function main(): Promise<void> {
                 : `VAVT ${student.course}-year student focused on applied work in ${student.program.title}.`,
             education: `${student.program.code} · ${student.program.title}`,
             skills: student.skills.map(
-              (skill) => `${skill.skill.name} · ${skill.level}/3`,
+              (skill) =>
+                `${skill.skill.name} · ${skillLevelLabel(skill.level)}`,
             ),
             languages: student.languages.map(
               (language) => `${language.language} · ${language.level}`,
@@ -1636,26 +1971,37 @@ async function main(): Promise<void> {
         },
       });
     }
+    await ensureDemoStudentPipelineCoverage();
     await repairDemoInternshipHistory();
+    await upsertDemoIntegrationRuns();
+    await upsertDemoPresentationActivity();
     console.info(
-      "Демо-данные уже загружены; seed не изменяет пользовательские действия.",
+      "Демо-данные уже загружены; презентационный контур приведён к детерминированному состоянию.",
     );
     return;
   }
 
   const random = new SeededRandom(RANDOM_SEED);
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
-  const { faculties, programs } = await upsertFacultiesAndPrograms();
-  const skills = await upsertSkills();
-  const employers = await upsertEmployers();
-  await upsertDemoUsers(passwordHash, faculties, employers);
-  const students = await upsertStudents(random, passwordHash, programs, skills);
-  const vacancies = await upsertVacancies(random, employers, programs, skills);
-  await upsertFunnel(students, vacancies);
-  await upsertInternships(students, vacancies, employers);
+  const [passwordHash, education, skills, employers] = await Promise.all([
+    bcrypt.hash(DEMO_PASSWORD, 12),
+    upsertFacultiesAndPrograms(),
+    upsertSkills(),
+    upsertEmployers(),
+  ]);
+  const { faculties, programs } = education;
+  const [, students, vacancies] = await Promise.all([
+    upsertDemoUsers(passwordHash, faculties, employers),
+    upsertStudents(random, passwordHash, programs, skills),
+    upsertVacancies(random, employers, programs, skills),
+  ]);
+  await Promise.all([
+    upsertFunnel(students, vacancies),
+    upsertInternships(students, vacancies, employers),
+    upsertLaborNormsAndIntegration(),
+  ]);
+  await ensureDemoStudentPipelineCoverage();
   await repairDemoInternshipHistory();
-  await upsertLaborNormsAndIntegration();
-  await upsertDemoAccessLog(students, employers);
+  await upsertDemoPresentationActivity();
 
   const counts = {
     students: await prisma.student.count({ where: { deletedAt: null } }),

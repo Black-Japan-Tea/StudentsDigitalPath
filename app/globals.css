@@ -5,17 +5,17 @@
 @layer base {
   :root {
     --background: 220 33% 98%;
-    --foreground: 222 47% 15%;
+    --foreground: 210 88% 12%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 15%;
-    --primary: 215 78% 42%;
+    --card-foreground: 210 88% 12%;
+    --primary: 222 51% 32%;
     --primary-foreground: 0 0% 100%;
     --secondary: 216 28% 94%;
     --secondary-foreground: 220 35% 22%;
     --muted: 216 25% 95%;
     --muted-foreground: 218 13% 46%;
-    --accent: 27 95% 55%;
-    --accent-foreground: 24 55% 16%;
+    --accent: 83 74% 60%;
+    --accent-foreground: 210 88% 16%;
     --destructive: 0 72% 50%;
     --destructive-foreground: 0 0% 100%;
     --success: 145 62% 34%;
@@ -24,7 +24,7 @@
     --warning-foreground: 28 70% 20%;
     --border: 217 24% 88%;
     --input: 217 24% 84%;
-    --ring: 215 78% 42%;
+    --ring: 222 51% 32%;
     --radius: 0.75rem;
   }
 
@@ -47,6 +47,68 @@
   ::selection {
     @apply bg-primary/20 text-foreground;
   }
+
+  /* Окрашиваем только вложенные прокручиваемые области; scrollbar документа
+     остаётся под управлением браузера и системных настроек пользователя. */
+  :where(
+      [class*="overflow-auto"],
+      [class*="overflow-y-auto"],
+      [class*="overflow-x-auto"],
+      [class*="overflow-scroll"]
+    ) {
+    scrollbar-color: hsl(var(--primary)) hsl(var(--secondary));
+    scrollbar-width: thin;
+  }
+
+  :where(
+      [class*="overflow-auto"],
+      [class*="overflow-y-auto"],
+      [class*="overflow-x-auto"],
+      [class*="overflow-scroll"]
+    )::-webkit-scrollbar {
+    height: 0.625rem;
+    width: 0.625rem;
+  }
+
+  :where(
+      [class*="overflow-auto"],
+      [class*="overflow-y-auto"],
+      [class*="overflow-x-auto"],
+      [class*="overflow-scroll"]
+    )::-webkit-scrollbar-track {
+    background: hsl(var(--secondary));
+    border-radius: 999px;
+  }
+
+  :where(
+      [class*="overflow-auto"],
+      [class*="overflow-y-auto"],
+      [class*="overflow-x-auto"],
+      [class*="overflow-scroll"]
+    )::-webkit-scrollbar-thumb {
+    background: hsl(var(--primary));
+    border: 2px solid hsl(var(--secondary));
+    border-radius: 999px;
+  }
+
+  :where(
+      [class*="overflow-auto"],
+      [class*="overflow-y-auto"],
+      [class*="overflow-x-auto"],
+      [class*="overflow-scroll"]
+    )::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--primary) / 0.88);
+  }
+
+  :where(
+      [class*="overflow-auto"],
+      [class*="overflow-y-auto"],
+      [class*="overflow-x-auto"],
+      [class*="overflow-scroll"]
+    )::-webkit-scrollbar-button {
+    height: 0;
+    width: 0;
+  }
 }
 
 @layer components {
@@ -64,5 +126,594 @@
 
   .data-grid {
     @apply grid gap-5 sm:grid-cols-2 xl:grid-cols-4;
+  }
+}
+
+/* Входная сцена строится вокруг одного объекта: герб ведёт взгляд от
+   знакомства с брендом к рабочему интерфейсу. Все движения одноразовые. */
+.login-stage {
+  --login-mark-left: 1.25rem;
+  --login-mark-top: 1.25rem;
+  --login-mark-size: 5rem;
+  --login-mark-half: 2.5rem;
+  --login-white-delay: 3.55s;
+  --login-form-delay: 3.78s;
+  background: hsl(var(--secondary));
+  isolation: isolate;
+}
+
+.login-blue-surface {
+  background: hsl(var(--primary));
+}
+
+.login-brand-destination,
+.login-intro-mark {
+  height: var(--login-mark-size);
+  width: var(--login-mark-size);
+}
+
+.login-brand-destination {
+  overflow: hidden;
+}
+
+.login-intro-mark {
+  display: none;
+  left: var(--login-mark-left);
+  pointer-events: none;
+  position: absolute;
+  top: var(--login-mark-top);
+  z-index: 50;
+}
+
+.login-mark-plate {
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--primary) / 0.14);
+  border-radius: 1.25rem;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+  z-index: 2;
+}
+
+.login-crest-fill,
+.login-crest-trace {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.login-crest-fill {
+  fill: currentColor;
+}
+
+.login-crest-trace {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.login-crest-flame,
+.login-crest-wing {
+  transform-box: view-box;
+}
+
+.login-crest-flame {
+  transform-origin: 104px 116px;
+}
+
+.login-crest-wing-left {
+  transform-origin: 92px 154px;
+}
+
+.login-crest-wing-right {
+  transform-origin: 113px 154px;
+}
+
+.login-progress-fill {
+  transform-origin: left center;
+}
+
+.login-progress {
+  margin-inline-start: calc(1.875rem - min(10%, 4.2rem));
+}
+
+@media (min-width: 640px) {
+  .login-stage {
+    --login-mark-left: 1.5rem;
+    --login-mark-top: 1.5rem;
+    --login-mark-size: 6rem;
+    --login-mark-half: 3rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .login-stage {
+    --login-mark-left: 2.5rem;
+    --login-mark-top: 1.5rem;
+    --login-mark-size: 8rem;
+    --login-mark-half: 4rem;
+    --login-white-delay: 3.52s;
+    --login-form-delay: 3.68s;
+  }
+}
+
+@media (min-width: 1280px) {
+  .login-stage {
+    --login-mark-left: 3.5rem;
+    --login-mark-size: 9rem;
+    --login-mark-half: 4.5rem;
+  }
+}
+
+@media (min-width: 1536px) {
+  .login-stage {
+    --login-mark-size: 10rem;
+    --login-mark-half: 5rem;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 800px) {
+  .login-stage {
+    --login-mark-size: 10rem;
+    --login-mark-half: 5rem;
+  }
+
+  .login-feature-card {
+    padding: 0.75rem;
+  }
+
+  .login-feature-card p:last-child {
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 680px) {
+  .login-progress {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-stage .login-brand-destination {
+    opacity: 0;
+  }
+
+  .login-stage[data-motion="pending"] .login-anim,
+  .login-stage[data-motion="pending"] .login-brand-destination,
+  .login-stage[data-motion="pending"] .login-form-reveal {
+    opacity: 0;
+  }
+
+  .login-stage[data-motion="pending"] .login-blue-surface,
+  .login-stage[data-motion="pending"] .login-white-surface {
+    transform: scaleX(0);
+  }
+
+  .login-stage[data-motion="pending"] .login-intro-mark {
+    display: block;
+    opacity: 1;
+    transform: translate3d(
+        calc(50vw - var(--login-mark-left) - var(--login-mark-half)),
+        calc(50dvh - var(--login-mark-top) - var(--login-mark-half)),
+        0
+      )
+      scale(0.86);
+  }
+
+  .login-stage[data-motion="pending"] .login-progress-fill {
+    transform: scaleX(0);
+  }
+
+  .login-stage[data-motion="pending"] .login-crest-trace {
+    opacity: 0.18;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  .login-stage[data-motion="pending"] .login-crest-fill {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  .login-stage[data-motion="ready"] .login-anim {
+    animation-delay: var(--la-delay, 0s);
+    animation-duration: var(--la-dur, 0.65s);
+    animation-fill-mode: both;
+    animation-iteration-count: 1;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .login-stage[data-motion="ready"] .login-fade {
+    animation-name: login-fade;
+  }
+
+  .login-stage[data-motion="ready"] .login-fade-up {
+    animation-name: login-fade-up;
+  }
+
+  .login-stage[data-motion="ready"] .login-fade-right {
+    animation-name: login-fade-right;
+  }
+
+  .login-stage[data-motion="ready"] .login-pop {
+    animation-name: login-pop;
+  }
+
+  .login-stage[data-motion="ready"] .login-grow-x {
+    animation-name: login-grow-x;
+  }
+
+  .login-stage[data-motion="ready"] .login-line {
+    animation-name: login-line-rise;
+  }
+
+  .login-stage[data-motion="ready"] .login-progress-fill {
+    animation: login-progress-fill 0.92s cubic-bezier(0.4, 0, 0.2, 1) 3.02s
+      both;
+  }
+
+  .login-stage[data-motion="ready"] .login-intro-mark {
+    animation: login-logo-journey 1.3s cubic-bezier(0.4, 0, 0.2, 1) 0.85s both;
+    display: block;
+  }
+
+  .login-stage[data-motion="ready"] .login-crest-trace {
+    animation: login-crest-draw 0.82s cubic-bezier(0.4, 0, 0.2, 1) 0.08s both;
+    stroke-dasharray: 1;
+  }
+
+  .login-stage[data-motion="ready"] .login-crest-fill {
+    animation: login-crest-fill 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.52s both;
+  }
+
+  .login-stage[data-motion="ready"] .login-crest-flame {
+    animation: login-crest-flame-awake 0.72s cubic-bezier(0.22, 1, 0.36, 1)
+      0.38s both;
+  }
+
+  .login-stage[data-motion="ready"] .login-crest-wing-left {
+    animation: login-crest-wing-left-open 0.76s cubic-bezier(0.22, 1, 0.36, 1)
+      0.42s both;
+  }
+
+  .login-stage[data-motion="ready"] .login-crest-wing-right {
+    animation: login-crest-wing-right-open 0.76s cubic-bezier(0.22, 1, 0.36, 1)
+      0.42s both;
+  }
+
+  .login-stage[data-motion="ready"] .login-blue-surface {
+    animation: login-blue-unfold 0.62s cubic-bezier(0.4, 0, 0.2, 1) 2.02s both;
+    transform-origin: left center;
+  }
+
+  .login-stage[data-motion="ready"] .login-white-surface {
+    animation: login-white-unfold 0.58s cubic-bezier(0.4, 0, 0.2, 1)
+      var(--login-white-delay) both;
+    transform-origin: right center;
+  }
+
+  .login-stage[data-motion="ready"] .login-form-reveal {
+    animation: login-form-arrival 0.72s cubic-bezier(0.22, 1, 0.36, 1)
+      var(--login-form-delay) both;
+  }
+}
+
+@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+  .login-stage[data-motion="pending"] .login-blue-surface,
+  .login-stage[data-motion="pending"] .login-white-surface {
+    transform: scaleY(0);
+  }
+
+  .login-stage[data-motion="ready"] .login-blue-surface {
+    animation-name: login-blue-unfold-mobile;
+    transform-origin: center top;
+  }
+
+  .login-stage[data-motion="ready"] .login-white-surface {
+    animation-name: login-white-unfold-mobile;
+    transform-origin: center top;
+  }
+
+  .login-stage[data-motion="ready"] .login-form-reveal {
+    animation-name: login-form-arrival-mobile;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-intro-mark {
+    display: none !important;
+  }
+}
+
+@keyframes login-logo-journey {
+  0% {
+    opacity: 1;
+    transform: translate3d(
+        calc(50vw - var(--login-mark-left) - var(--login-mark-half)),
+        calc(50dvh - var(--login-mark-top) - var(--login-mark-half)),
+        0
+      )
+      scale(0.98);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(
+        calc(50vw - var(--login-mark-left) - var(--login-mark-half)),
+        calc(50dvh - var(--login-mark-top) - var(--login-mark-half)),
+        0
+      )
+      scale(1.025);
+  }
+  36% {
+    opacity: 1;
+    transform: translate3d(
+        calc(50vw - var(--login-mark-left) - var(--login-mark-half)),
+        calc(50dvh - var(--login-mark-top) - var(--login-mark-half)),
+        0
+      )
+      scale(1);
+  }
+  88% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes login-crest-draw {
+  from {
+    opacity: 0.18;
+    stroke-dashoffset: 1;
+  }
+  72% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes login-crest-fill {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes login-crest-flame-awake {
+  0% {
+    transform: scale(0.88, 0.82) rotate(-3deg);
+  }
+  42% {
+    transform: scale(1.04, 1.1) rotate(2deg);
+  }
+  72% {
+    transform: scale(0.98, 0.96) rotate(-1deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes login-crest-wing-left-open {
+  0% {
+    transform: rotate(8deg) translateX(3px);
+  }
+  45% {
+    transform: rotate(-4deg) translateX(-2px);
+  }
+  72% {
+    transform: rotate(2deg) translateX(1px);
+  }
+  100% {
+    transform: rotate(0deg) translateX(0);
+  }
+}
+
+@keyframes login-crest-wing-right-open {
+  0% {
+    transform: rotate(-8deg) translateX(-3px);
+  }
+  45% {
+    transform: rotate(4deg) translateX(2px);
+  }
+  72% {
+    transform: rotate(-2deg) translateX(-1px);
+  }
+  100% {
+    transform: rotate(0deg) translateX(0);
+  }
+}
+
+@keyframes login-blue-unfold {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes login-blue-unfold-mobile {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes login-white-unfold {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes login-white-unfold-mobile {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes login-form-arrival {
+  from {
+    opacity: 0;
+    transform: translateX(2rem) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes login-form-arrival-mobile {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes login-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes login-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes login-fade-right {
+  from {
+    opacity: 0;
+    transform: translateX(-1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes login-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1.025);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes login-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes login-line-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kanban-card-enter {
+    animation: kanban-card-enter 0.28s cubic-bezier(0.22, 1, 0.36, 1)
+      var(--kanban-delay, 0ms) both;
+  }
+}
+
+@keyframes kanban-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kanban-card-actions {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: 0;
+  opacity: 0;
+  transition:
+    grid-template-rows 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms ease-out;
+}
+
+.kanban-card-actions-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.kanban-card:hover .kanban-card-actions,
+.kanban-card:focus-within .kanban-card-actions {
+  grid-template-rows: 1fr;
+  margin-top: 0.75rem;
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .kanban-card-actions {
+    grid-template-rows: 1fr;
+    margin-top: 0.75rem;
+    opacity: 1;
+  }
+}
+
+@keyframes login-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
   }
 }

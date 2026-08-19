@@ -1,5 +1,24 @@
+import { PrismaClient } from "@prisma/client";
 import { expect, test } from "@playwright/test";
 import { login, loginApi } from "./helpers";
+import {
+  prepareFullCycleInternship,
+  restoreFullCycleInternship,
+} from "./internship-fixture";
+
+const prisma = new PrismaClient();
+
+test.beforeAll(async (): Promise<void> => {
+  await prepareFullCycleInternship(prisma);
+});
+
+test.afterAll(async (): Promise<void> => {
+  try {
+    await restoreFullCycleInternship(prisma);
+  } finally {
+    await prisma.$disconnect();
+  }
+});
 
 test("API запрещает перескок статуса ЭДО", async ({ page, request }) => {
   await login(page, "student020@demo.vavt.ru", /\/profile/);
@@ -22,7 +41,7 @@ test("студент не может менять чужую стажировк�
 });
 
 test("завершённая оценка работодателя замыкает маршрут и создаёт подтверждённые навыки", async ({ page }) => {
-  await login(page, "employer@demo.vavt.ru", /\/employer\/candidates/);
+  await login(page, "employer@demo.vavt.ru", /\/employer\/vacancies/);
   await page.goto("/employer/internships/internship-004");
   await expect(page.getByRole("heading", { name: "Оценка работодателя" })).toBeVisible();
   await page.getByLabel("ФИО руководителя").fill("Алексей Сергеевич Смирнов");
@@ -37,6 +56,9 @@ test("завершённая оценка работодателя замыка�
   const evaluationPdf = await page.request.get(href!);
   expect(evaluationPdf.status()).toBe(200);
   expect(evaluationPdf.headers()["content-type"]).toContain("application/pdf");
+  expect(evaluationPdf.headers()["content-disposition"]).toMatch(
+    /evaluation_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.pdf/,
+  );
   expect((await evaluationPdf.body()).subarray(0, 4).toString("ascii")).toBe("%PDF");
 });
 
@@ -77,7 +99,9 @@ test("полный маршрут ЭДО проходит все девять о
   const studentPage = await browser.newContext();
   const studentUi = await studentPage.newPage();
   await login(studentUi, "student020@demo.vavt.ru", /\/profile/);
-  await expect(studentUi.getByText("Подтверждён работодателем").first()).toBeVisible();
+  await expect(
+    studentUi.getByLabel("Подтверждён работодателем").first(),
+  ).toBeVisible();
   await studentUi.goto("/internships/internship-010");
   await expect(studentUi.getByText("Система").first()).toBeVisible();
   for (const transition of ["Черновик → Отправлена", "Отправлена → На согласовании кафедры", "На согласовании кафедры → Договор", "Договор → Направление", "Направление → Практика идёт", "Практика идёт → Отчёт", "Отчёт → Оценка работодателя", "Оценка работодателя → Завершена"] as const) {

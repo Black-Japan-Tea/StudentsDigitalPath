@@ -1,6 +1,7 @@
 import {
   AchievementType,
   ApplicationStatus,
+  ConsentType,
   InternshipStatus,
   InvitationStatus,
   PrivacyMode,
@@ -30,6 +31,7 @@ import type {
 } from "@/lib/privacy/types";
 import {
   buildResumeContent,
+  mergeResumeSkillVerification,
   parseResumeContent,
   type ResumeContent,
 } from "@/lib/resume/content";
@@ -124,6 +126,7 @@ async function rawProfile(studentId: string): Promise<{
       course: student.course,
       gpa: Number(student.gpa),
       disciplines: student.disciplines.map((item) => ({
+        id: item.id,
         title: item.title,
         grade: item.grade,
       })),
@@ -332,7 +335,9 @@ export async function getPublicProfileBySlug(
         visible.displayName ??
         (resume.locale === "EN" ? "VAVT student" : "Студент ВАВТ"),
       education: visible.program ? snapshot.education : "",
-      skills: visible.skills ? snapshot.skills : [],
+      skills: visible.skills
+        ? mergeResumeSkillVerification(snapshot.skills, visible.skills)
+        : [],
       languages: visible.languages ? snapshot.languages : [],
       projects: visible.projects ? snapshot.projects : [],
       achievements: visible.achievements ? snapshot.achievements : [],
@@ -492,12 +497,26 @@ export async function hasRequiredConsents(user: AuthzUser): Promise<boolean> {
     type: ResourceType.PROFILE,
     studentId: user.studentId,
   });
-  const active = await prisma.consent.findMany({
-    where: { studentId: user.studentId, revokedAt: null, deletedAt: null },
-    select: { type: true },
-  });
-  const types = new Set(active.map((item) => item.type));
-  return types.has("PDN_PROCESSING") && types.has("PARTNER_SHARING");
+  const [personalDataConsent, partnerSharingDecision] = await Promise.all([
+    prisma.consent.findFirst({
+      where: {
+        studentId: user.studentId,
+        type: ConsentType.PDN_PROCESSING,
+        revokedAt: null,
+        deletedAt: null,
+      },
+      select: { id: true },
+    }),
+    prisma.consent.findFirst({
+      where: {
+        studentId: user.studentId,
+        type: ConsentType.PARTNER_SHARING,
+        deletedAt: null,
+      },
+      select: { id: true },
+    }),
+  ]);
+  return personalDataConsent !== null && partnerSharingDecision !== null;
 }
 export async function acceptRequiredConsents(
   user: AuthzUser,
@@ -509,7 +528,10 @@ export async function acceptRequiredConsents(
     studentId: user.studentId,
   });
   const now = new Date();
-  for (const type of ["PDN_PROCESSING", "PARTNER_SHARING"] as const) {
+  for (const type of [
+    ConsentType.PDN_PROCESSING,
+    ConsentType.PARTNER_SHARING,
+  ] as const) {
     const existing = await prisma.consent.findFirst({
       where: { studentId: user.studentId, type, deletedAt: null },
       orderBy: { createdAt: "desc" },

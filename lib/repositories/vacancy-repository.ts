@@ -10,6 +10,7 @@ import {
   VacancyType,
   WorkFormat,
   ResumeLocale,
+  type StudentSkillOrigin,
 } from "@prisma/client";
 import { Action, assertCan, ResourceType, type AuthzUser } from "@/lib/authz";
 import { calculateMatchScore } from "@/lib/matching/score";
@@ -31,6 +32,10 @@ export interface VacancyListItem {
   score: number;
   match: MatchResult;
   requiredSkills: string[];
+  verifiedProfileSkills: {
+    name: string;
+    origin: StudentSkillOrigin;
+  }[];
   deadline: Date | null;
   isSaved: boolean;
 }
@@ -156,6 +161,12 @@ export async function listVacanciesForStudent(
       completed: item.status === InternshipStatus.COMPLETED,
     })),
   };
+  const verifiedProfileSkills = student.skills
+    .filter((item) => item.verifiedAt !== null)
+    .map((item) => ({
+      name: item.skill.name,
+      origin: item.origin,
+    }));
   const result = vacancies.map((vacancy) => {
     const match = calculateMatchScore(studentInput, {
       minGpa: vacancy.minGpa ? Number(vacancy.minGpa) : null,
@@ -189,6 +200,7 @@ export async function listVacanciesForStudent(
       requiredSkills: vacancy.skills
         .filter((item) => item.isRequired)
         .map((item) => item.skill.name),
+      verifiedProfileSkills,
       deadline: vacancy.deadline,
       isSaved: vacancy.savedBy.length > 0,
     };

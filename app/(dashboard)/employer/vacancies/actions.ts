@@ -40,7 +40,7 @@ export async function updateEmployerVacancyAction(
     minGpa: formData.get("minGpa") || undefined,
   });
   await updateEmployerVacancy(user, input.id, input);
-  redirect(`/employer/vacancies/${input.id}`);
+  redirect(`/employer/vacancies/${input.id}?saved=1`);
 }
 export async function archiveEmployerVacancyAction(
   formData: FormData,
@@ -48,5 +48,5 @@ export async function archiveEmployerVacancyAction(
   const user = await requireUser();
   const id = z.string().parse(formData.get("id"));
   await archiveEmployerVacancy(user, id);
-  redirect("/employer/vacancies");
+  redirect("/employer/vacancies?archived=1");
 }

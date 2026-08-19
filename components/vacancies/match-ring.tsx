@@ -7,12 +7,6 @@ export function MatchRing({
   score: number;
   size?: "default" | "large";
 }): React.ReactElement {
-  const color =
-    score >= 80
-      ? "text-success"
-      : score >= 60
-        ? "text-primary"
-        : "text-warning-foreground";
   return (
     <div
       className={cn(
@@ -43,7 +37,7 @@ export function MatchRing({
       <span
         className={cn(
           "relative font-bold",
-          color,
+          "text-primary",
           size === "large" ? "text-3xl" : "text-lg",
         )}
       >

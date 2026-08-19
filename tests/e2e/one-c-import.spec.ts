@@ -4,7 +4,11 @@ import { login } from "./helpers";
 
 const prisma = new PrismaClient();
 
-test.beforeEach(async (): Promise<void> => {
+async function cleanupImportScenario(): Promise<void> {
+  const student = await prisma.student.findUniqueOrThrow({
+    where: { extId1C: "VAVT-00001" },
+    select: { id: true },
+  });
   const duplicates = await prisma.vacancy.findMany({
     where: {
       externalId: { startsWith: "AGG-MOCK-" },
@@ -17,12 +21,70 @@ test.beforeEach(async (): Promise<void> => {
       prisma.skillCandidate.deleteMany({
         where: { sourceType: "VACANCY", sourceId: { in: duplicateIds } },
       }),
+      prisma.invitation.deleteMany({
+        where: { vacancyId: { in: duplicateIds } },
+      }),
+      prisma.application.deleteMany({
+        where: { vacancyId: { in: duplicateIds } },
+      }),
+      prisma.vacancyView.deleteMany({
+        where: { vacancyId: { in: duplicateIds } },
+      }),
+      prisma.savedVacancy.deleteMany({
+        where: { vacancyId: { in: duplicateIds } },
+      }),
+      prisma.matchScoreCache.deleteMany({
+        where: { vacancyId: { in: duplicateIds } },
+      }),
+      prisma.vacancyLanguage.deleteMany({
+        where: { vacancyId: { in: duplicateIds } },
+      }),
       prisma.vacancySkill.deleteMany({
         where: { vacancyId: { in: duplicateIds } },
       }),
       prisma.vacancy.deleteMany({ where: { id: { in: duplicateIds } } }),
     ]);
   }
+  await prisma.$transaction([
+    prisma.studentDiscipline.deleteMany({
+      where: {
+        studentId: student.id,
+        title: "Эконометрика",
+        semester: 8,
+      },
+    }),
+    prisma.studentWork.deleteMany({
+      where: {
+        studentId: student.id,
+        title: "Исследование экспорта",
+        year: 2026,
+      },
+    }),
+    prisma.studentSyncChange.updateMany({
+      where: {
+        studentId: student.id,
+        runId: { startsWith: "one-c-" },
+        deletedAt: null,
+      },
+      data: { deletedAt: new Date() },
+    }),
+    prisma.student.update({
+      where: { id: student.id },
+      data: { gpa: 4.7, course: 4, groupCode: "Э-401" },
+    }),
+    prisma.matchScoreCache.updateMany({
+      where: { studentId: student.id },
+      data: { deletedAt: null },
+    }),
+  ]);
+}
+
+test.beforeEach(async (): Promise<void> => {
+  await cleanupImportScenario();
+});
+
+test.afterEach(async (): Promise<void> => {
+  await cleanupImportScenario();
 });
 
 test.afterAll(async (): Promise<void> => {
@@ -33,6 +95,8 @@ test("импорт 1С обновляет GPA, формирует пустой d
   await login(page, "admin@demo.vavt.ru", /\/analytics/);
   await page.goto("/office/integrations");
   const input = page.locator('input[type="file"]');
+  await expect(page.getByText("Выбрать CSV или XLSX", { exact: true })).toBeVisible();
+  await expect(input).toHaveClass(/sr-only/);
   await input.setInputFiles([
     { name: "students.csv", mimeType: "text/csv", buffer: Buffer.from("extId1C;gpa;course;groupCode\nVAVT-00001;4,71;4;Э-401\n", "utf8") },
     { name: "disciplines.csv", mimeType: "text/csv", buffer: Buffer.from("extId1C;title;semester;grade;gradeType;credits\nVAVT-00001;Эконометрика;8;5;EXAM;4\n", "utf8") },

@@ -11,7 +11,9 @@ import {
 } from "@/app/(dashboard)/office/integrations/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FileInput } from "@/components/ui/file-input";
 import { listIntegrationRuns } from "@/lib/repositories/integration-repository";
 import { studentSyncHistory } from "@/lib/repositories/office-repository";
 import { requireUser } from "@/lib/session";
@@ -42,10 +44,9 @@ export default async function IntegrationsPage(): Promise<React.ReactElement> {
             <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
               {ru.office.oneCReadOnlyHint}
             </p>
-            <form action={runOneCImportAction} className="mt-5 space-y-4">
-              <input
-                className="block w-full rounded-lg border border-input bg-background p-3 text-sm"
-                type="file"
+            <MutationForm action={runOneCImportAction} className="mt-5 space-y-4">
+              <FileInput
+                ariaLabel={ru.integration.importFiles}
                 name="files"
                 multiple
                 accept=".csv,.xlsx"
@@ -54,7 +55,7 @@ export default async function IntegrationsPage(): Promise<React.ReactElement> {
                 <UploadCloud className="h-4 w-4" />
                 {ru.integration.run}
               </Button>
-            </form>
+            </MutationForm>
           </CardContent>
         </Card>
         <Card>
@@ -66,12 +67,12 @@ export default async function IntegrationsPage(): Promise<React.ReactElement> {
             <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
               {ru.office.aggregatorHint}
             </p>
-            <form action={runAggregatorImportAction} className="mt-5">
+            <MutationForm action={runAggregatorImportAction} className="mt-5">
               <Button type="submit">
                 <Play className="h-4 w-4" />
                 {ru.office.runMockAdapter}
               </Button>
-            </form>
+            </MutationForm>
           </CardContent>
         </Card>
       </div>

@@ -1,9 +1,14 @@
 import Link from "next/link";
 import { InternshipStatus } from "@prisma/client";
 import { ArrowRight, Download, Filter } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { SelectField } from "@/components/ui/select-field";
+import { StatusBadge } from "@/components/ui/status-badge";
+import {
+  SortableTableHeader,
+  type SortDirection,
+} from "@/components/ui/sortable-table-header";
 import {
   internshipFilterOptions,
   listInternships,
@@ -14,6 +19,47 @@ import { ru } from "@/locales/ru";
 
 interface Props {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+const internshipSortKeys = [
+  "student",
+  "employer",
+  "faculty",
+  "status",
+  "period",
+] as const;
+type InternshipSortKey = (typeof internshipSortKeys)[number];
+const russianCollator = new Intl.Collator("ru", { sensitivity: "base" });
+
+function isInternshipSortKey(
+  value: string | undefined,
+): value is InternshipSortKey {
+  return internshipSortKeys.some((key) => key === value);
+}
+
+function compareInternships(
+  left: Awaited<ReturnType<typeof listInternships>>[number],
+  right: Awaited<ReturnType<typeof listInternships>>[number],
+  sort: InternshipSortKey,
+): number {
+  if (sort === "period") return left.dateFrom.getTime() - right.dateFrom.getTime();
+  const leftValue =
+    sort === "student"
+      ? left.studentName
+      : sort === "employer"
+        ? left.employerName
+        : sort === "faculty"
+          ? left.facultyName
+          : ru.statusLabels.internship[left.status];
+  const rightValue =
+    sort === "student"
+      ? right.studentName
+      : sort === "employer"
+        ? right.employerName
+        : sort === "faculty"
+          ? right.facultyName
+          : ru.statusLabels.internship[right.status];
+  return russianCollator.compare(leftValue, rightValue);
 }
 
 export default async function OfficeInternshipsPage({
@@ -31,14 +77,27 @@ export default async function OfficeInternshipsPage({
     facultyId: value("facultyId"),
     employerId: value("employerId"),
   };
-  const [items, options] = await Promise.all([
+  const sortValue = value("sort");
+  const sort: InternshipSortKey = isInternshipSortKey(sortValue)
+    ? sortValue
+    : "period";
+  const direction: SortDirection = value("direction") === "desc" ? "desc" : "asc";
+  const [unsortedItems, options] = await Promise.all([
     listInternships(user, filters),
     internshipFilterOptions(user),
   ]);
+  const items = unsortedItems.toSorted(
+    (left, right) => compareInternships(left, right, sort) * (direction === "asc" ? 1 : -1),
+  );
   const exportParams = new URLSearchParams();
   if (filters.status) exportParams.set("status", filters.status);
   if (filters.facultyId) exportParams.set("facultyId", filters.facultyId);
   if (filters.employerId) exportParams.set("employerId", filters.employerId);
+  const sortQuery = {
+    status: filters.status,
+    facultyId: filters.facultyId,
+    employerId: filters.employerId,
+  };
   return (
     <div className="page-shell space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -56,42 +115,42 @@ export default async function OfficeInternshipsPage({
       <Card>
         <CardContent className="p-6">
           <form className="grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto]">
-            <select
-              className="h-11 rounded-lg border border-input bg-background px-3"
+            <SelectField
+              ariaLabel={ru.common.status}
               name="status"
               defaultValue={filters.status ?? ""}
-            >
-              <option value="">{ru.office.allStatuses}</option>
-              {Object.values(InternshipStatus).map((item) => (
-                <option value={item} key={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-            <select
-              className="h-11 rounded-lg border border-input bg-background px-3"
+              options={[
+                { value: "", label: ru.office.allStatuses },
+                ...Object.values(InternshipStatus).map((item) => ({
+                  value: item,
+                  label: ru.statusLabels.internship[item],
+                })),
+              ]}
+            />
+            <SelectField
+              ariaLabel={ru.common.faculty}
               name="facultyId"
               defaultValue={filters.facultyId ?? ""}
-            >
-              <option value="">{ru.office.allFaculties}</option>
-              {options.faculties.map((item) => (
-                <option value={item.id} key={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-            <select
-              className="h-11 rounded-lg border border-input bg-background px-3"
+              options={[
+                { value: "", label: ru.office.allFaculties },
+                ...options.faculties.map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                })),
+              ]}
+            />
+            <SelectField
+              ariaLabel={ru.common.employer}
               name="employerId"
               defaultValue={filters.employerId ?? ""}
-            >
-              <option value="">{ru.office.allEmployers}</option>
-              {options.employers.map((item) => (
-                <option value={item.id} key={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: ru.office.allEmployers },
+                ...options.employers.map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                })),
+              ]}
+            />
             <Button type="submit">
               <Filter className="h-4 w-4" />
               {ru.common.apply}
@@ -104,12 +163,12 @@ export default async function OfficeInternshipsPage({
           <table className="w-full min-w-[900px] text-sm">
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
-                <th className="px-3 py-3">{ru.common.student}</th>
-                <th className="px-3 py-3">{ru.common.employer}</th>
-                <th className="px-3 py-3">{ru.common.faculty}</th>
-                <th className="px-3 py-3">{ru.common.status}</th>
-                <th className="px-3 py-3">{ru.common.period}</th>
-                <th />
+                <SortableTableHeader label={ru.common.student} sortKey="student" activeSort={sort} activeDirection={direction} query={sortQuery} />
+                <SortableTableHeader label={ru.common.employer} sortKey="employer" activeSort={sort} activeDirection={direction} query={sortQuery} />
+                <SortableTableHeader label={ru.common.faculty} sortKey="faculty" activeSort={sort} activeDirection={direction} query={sortQuery} />
+                <SortableTableHeader label={ru.common.status} sortKey="status" activeSort={sort} activeDirection={direction} query={sortQuery} />
+                <SortableTableHeader label={ru.common.period} sortKey="period" activeSort={sort} activeDirection={direction} query={sortQuery} />
+                <th scope="col" />
               </tr>
             </thead>
             <tbody>
@@ -124,16 +183,21 @@ export default async function OfficeInternshipsPage({
                   <td className="px-3 py-4">{item.employerName}</td>
                   <td className="px-3 py-4">{item.facultyName}</td>
                   <td className="px-3 py-4">
-                    <Badge variant={item.overdue ? "destructive" : "default"}>
-                      {ru.statusLabels.internship[item.status]}
-                    </Badge>
+                    <StatusBadge
+                      description={ru.statusDescriptions.internship[item.status]}
+                      label={ru.statusLabels.internship[item.status]}
+                      variant={item.overdue ? "destructive" : "default"}
+                    />
                   </td>
                   <td className="px-3 py-4">
                     {formatDate(item.dateFrom)} — {formatDate(item.dateTo)}
                   </td>
                   <td>
                     <Button asChild size="icon" variant="ghost">
-                      <Link href={`/office/internships/${item.id}`}>
+                      <Link
+                        aria-label={`${ru.common.open}: ${item.studentName}, ${item.positionTitle}`}
+                        href={`/office/internships/${item.id}`}
+                      >
                         <ArrowRight className="h-4 w-4" />
                       </Link>
                     </Button>

@@ -4,6 +4,7 @@ import { StatusStepper } from "@/components/internships/status-stepper";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { listInternships } from "@/lib/repositories/internship-query-repository";
 import { requireUser } from "@/lib/session";
 import { formatDate } from "@/lib/utils";
@@ -18,6 +19,13 @@ export default async function InternshipsPage(): Promise<React.ReactElement> {
         <p className="page-subtitle">{ru.internship.subtitle}</p>
       </div>
       <div className="space-y-5">
+        {internships.length === 0 ? (
+          <Card>
+            <CardContent className="p-10 text-center text-muted-foreground">
+              {ru.internship.empty}
+            </CardContent>
+          </Card>
+        ) : null}
         {internships.map((item) => (
           <Card key={item.id}>
             <CardContent className="p-6">
@@ -41,9 +49,15 @@ export default async function InternshipsPage(): Promise<React.ReactElement> {
                       SLA
                     </Badge>
                   ) : null}
-                  <Badge>{ru.statusLabels.internship[item.status]}</Badge>
+                  <StatusBadge
+                    description={ru.statusDescriptions.internship[item.status]}
+                    label={ru.statusLabels.internship[item.status]}
+                  />
                   <Button asChild size="icon" variant="outline">
-                    <Link href={`/internships/${item.id}`}>
+                    <Link
+                      aria-label={`${ru.common.open}: ${item.positionTitle}`}
+                      href={`/internships/${item.id}`}
+                    >
                       <ArrowRight className="h-4 w-4" />
                     </Link>
                   </Button>

@@ -25,7 +25,7 @@ export async function createResumeAction(formData: FormData): Promise<void> {
       template: formData.get("template"),
     });
   const id = await createResume(user, input.locale, input.template);
-  redirect(`/resume/${id}`);
+  redirect(`/resume/${id}?created=1`);
 }
 export async function updateResumeFromProfileAction(
   formData: FormData,

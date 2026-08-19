@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  ConsentType,
   Prisma,
   PrivacyMode,
   ResumeLocale,
@@ -8,6 +9,7 @@ import {
 import { Action, assertCan, ResourceType, type AuthzUser } from "@/lib/authz";
 import {
   buildResumeContent,
+  mergeResumeSkillVerification,
   parseResumeContent,
   type ResumeContent,
 } from "@/lib/resume/content";
@@ -23,6 +25,11 @@ export interface ResumeListItem {
   isPublic: boolean;
   publicSlug: string | null;
   updatedAt: Date;
+}
+
+export interface ResumePublicationState {
+  canPublish: boolean;
+  reason: string | null;
 }
 
 export interface ResumeDetails extends ResumeListItem {
@@ -47,7 +54,7 @@ function contentToJson(content: ResumeContent): Prisma.InputJsonObject {
     headline: content.headline,
     summary: content.summary,
     education: content.education,
-    skills: content.skills,
+    skills: content.skills.map((skill) => ({ ...skill })),
     languages: content.languages,
     projects: content.projects.map((project) => ({ ...project })),
     achievements: content.achievements,
@@ -77,6 +84,44 @@ export async function listResumes(user: AuthzUser): Promise<ResumeListItem[]> {
   });
 }
 
+export async function getResumePublicationState(
+  user: AuthzUser,
+): Promise<ResumePublicationState> {
+  if (!user.studentId) throw new Error("У пользователя нет профиля студента");
+  assertCan(user, Action.MANAGE_RESUME, {
+    type: ResourceType.RESUME,
+    studentId: user.studentId,
+  });
+  const [privacy, publicConsent] = await Promise.all([
+    prisma.privacySettings.findFirst({
+      where: { studentId: user.studentId, deletedAt: null },
+      select: { mode: true },
+    }),
+    prisma.consent.findFirst({
+      where: {
+        studentId: user.studentId,
+        type: ConsentType.PUBLIC_RESUME,
+        revokedAt: null,
+        deletedAt: null,
+      },
+      select: { id: true },
+    }),
+  ]);
+  if (!publicConsent) {
+    return { canPublish: false, reason: "Для публикации требуется согласие на публичное резюме." };
+  }
+  if (
+    privacy?.mode !== PrivacyMode.PUBLIC &&
+    privacy?.mode !== PrivacyMode.CUSTOM
+  ) {
+    return {
+      canPublish: false,
+      reason: "Для публичной ссылки включите публичный режим профиля.",
+    };
+  }
+  return { canPublish: true, reason: null };
+}
+
 export async function getResume(
   user: AuthzUser,
   resumeId: string,
@@ -93,20 +138,16 @@ export async function getResume(
     },
   });
   if (!resume) throw new Error("Резюме не найдено");
-  const content = parseResumeContent(resume.contentJson);
-  if (!content) {
-    const own = await getOwnProfile(user);
-    return {
-      ...resume,
-      content: buildResumeContent(own.profile, resume.locale, resume.template),
-      versions: resume.versions.map((version) => ({
-        id: version.id,
-        version: version.version,
-        comment: version.comment,
-        createdAt: version.createdAt,
-      })),
-    };
-  }
+  const own = await getOwnProfile(user);
+  const snapshot =
+    parseResumeContent(resume.contentJson) ??
+    buildResumeContent(own.profile, resume.locale, resume.template);
+  const content = {
+    ...snapshot,
+    // Статус подтверждения — действующее удостоверение навыка, поэтому старые
+    // снимки резюме получают его из актуального профиля без изменения текста.
+    skills: mergeResumeSkillVerification(snapshot.skills, own.profile.skills),
+  };
   return {
     ...resume,
     content,
@@ -201,8 +242,12 @@ export async function getResumeProfileDiff(
     },
     {
       section: "Навыки",
-      current: resume.content.skills.join(", "),
-      next: next.skills.join(", "),
+      current: resume.content.skills
+        .map((skill) => `${skill.name} · ${skill.level}`)
+        .join(", "),
+      next: next.skills
+        .map((skill) => `${skill.name} · ${skill.level}`)
+        .join(", "),
     },
     {
       section: "Языки",
@@ -278,14 +323,9 @@ export async function toggleResumePublication(
     });
     return false;
   }
-  const privacy = await prisma.privacySettings.findFirst({
-    where: { studentId, deletedAt: null },
-  });
-  if (
-    !privacy ||
-    (privacy.mode !== PrivacyMode.PUBLIC && privacy.mode !== PrivacyMode.CUSTOM)
-  ) {
-    throw new Error("Для публичной ссылки включите публичный режим профиля");
+  const publication = await getResumePublicationState(user);
+  if (!publication.canPublish) {
+    return false;
   }
   await prisma.resume.update({
     where: { id: resumeId },

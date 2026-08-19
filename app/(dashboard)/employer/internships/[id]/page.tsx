@@ -6,8 +6,10 @@ import {
 } from "@/app/(dashboard)/internships/actions";
 import { InternshipCase } from "@/components/internships/internship-case";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { SelectField } from "@/components/ui/select-field";
 import { getInternshipDetails } from "@/lib/repositories/internship-query-repository";
 import { requireUser } from "@/lib/session";
 import { ru } from "@/locales/ru";
@@ -28,7 +30,7 @@ export default async function EmployerInternshipPage({
           <CardTitle>{ru.internship.employerSupervisor}</CardTitle>
         </CardHeader>
         <CardContent>
-          <form
+          <MutationForm
             action={assignEmployerSupervisorAction}
             className="flex flex-col gap-3 sm:flex-row"
           >
@@ -47,7 +49,7 @@ export default async function EmployerInternshipPage({
               />
             </div>
             <Button type="submit">{ru.employer.assignSupervisor}</Button>
-          </form>
+          </MutationForm>
         </CardContent>
       </Card>
       {internship.status === InternshipStatus.EVALUATION ? (
@@ -59,7 +61,7 @@ export default async function EmployerInternshipPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <form action={evaluateInternshipAction} className="space-y-5">
+            <MutationForm action={evaluateInternshipAction} className="space-y-5">
               <input type="hidden" name="internshipId" value={internship.id} />
               <div className="grid gap-4 sm:grid-cols-2">
                 {internship.vacancySkills.map((skill) => (
@@ -69,18 +71,17 @@ export default async function EmployerInternshipPage({
                   >
                     <input type="hidden" name="skillId" value={skill.id} />
                     <Label htmlFor={`score-${skill.id}`}>{skill.name}</Label>
-                    <select
-                      className="mt-2 h-11 w-full rounded-lg border border-input bg-background px-3"
+                    <SelectField
+                      ariaLabel={skill.name}
+                      className="mt-2"
+                      defaultValue="4"
                       id={`score-${skill.id}`}
                       name={`score-${skill.id}`}
-                      defaultValue="4"
-                    >
-                      {[1, 2, 3, 4, 5].map((score) => (
-                        <option key={score} value={score}>
-                          {score}
-                        </option>
-                      ))}
-                    </select>
+                      options={[1, 2, 3, 4, 5].map((score) => ({
+                        value: String(score),
+                        label: String(score),
+                      }))}
+                    />
                   </div>
                 ))}
               </div>
@@ -89,28 +90,29 @@ export default async function EmployerInternshipPage({
                   <Label htmlFor="overallScore">
                     {ru.employer.overallScore}
                   </Label>
-                  <select
-                    className="h-11 w-full rounded-lg border border-input bg-background px-3"
+                  <SelectField
+                    ariaLabel={ru.employer.overallScore}
+                    defaultValue="4.5"
                     id="overallScore"
                     name="overallScore"
-                    defaultValue="4.5"
-                  >
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                    <option value="4.5">4.5</option>
-                    <option value="5">5</option>
-                  </select>
+                    options={["3", "4", "4.5", "5"].map((score) => ({
+                      value: score,
+                      label: score,
+                    }))}
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="wouldHire">{ru.employer.wouldHire}</Label>
-                  <select
-                    className="h-11 w-full rounded-lg border border-input bg-background px-3"
+                  <SelectField
+                    ariaLabel={ru.employer.wouldHire}
+                    defaultValue="true"
                     id="wouldHire"
                     name="wouldHire"
-                  >
-                    <option value="true">{ru.common.yes}</option>
-                    <option value="false">{ru.common.no}</option>
-                  </select>
+                    options={[
+                      { value: "true", label: ru.common.yes },
+                      { value: "false", label: ru.common.no },
+                    ]}
+                  />
                 </div>
               </div>
               <div className="space-y-2">
@@ -123,7 +125,7 @@ export default async function EmployerInternshipPage({
                 />
               </div>
               <Button type="submit">{ru.employer.signEvaluation}</Button>
-            </form>
+            </MutationForm>
           </CardContent>
         </Card>
       ) : null}

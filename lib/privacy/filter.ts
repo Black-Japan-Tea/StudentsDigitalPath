@@ -78,6 +78,14 @@ export function sectionIsVisible(
     return false;
   }
   if (
+    audience === "partners" &&
+    state.mode === PrivacyMode.ANONYMOUS &&
+    !contactsUnlocked &&
+    (section === "identity" || section === "contacts")
+  ) {
+    return false;
+  }
+  if (
     audience === "public" &&
     state.mode !== PrivacyMode.PUBLIC &&
     state.mode !== PrivacyMode.CUSTOM

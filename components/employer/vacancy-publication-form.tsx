@@ -12,6 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SelectField } from "@/components/ui/select-field";
+import { useToast } from "@/components/ui/toast";
+import { skillLevelLabel } from "@/lib/profile/skill-level";
 import {
   vacancyAudienceSchema,
   vacancyPublicationSchema,
@@ -38,6 +41,7 @@ export function VacancyPublicationForm({
   options,
 }: VacancyPublicationFormProps): React.ReactElement {
   const router = useRouter();
+  const { notify } = useToast();
   const [selectedSkills, setSelectedSkills] = useState<
     VacancyPublicationInput["skills"]
   >([]);
@@ -99,6 +103,32 @@ export function VacancyPublicationForm({
     setSelectedSkills(nextSkills);
   }
 
+  function updateVacancyType(value: string): void {
+    if (value !== "INTERNSHIP" && value !== "PRACTICE" && value !== "JOB")
+      return;
+    setValue("type", value, {
+      shouldDirty: true,
+      shouldTouch: true,
+      shouldValidate: true,
+    });
+  }
+
+  function updateWorkFormat(value: string): void {
+    if (value !== "HYBRID" && value !== "ONSITE" && value !== "REMOTE")
+      return;
+    setValue("workFormat", value, {
+      shouldDirty: true,
+      shouldTouch: true,
+      shouldValidate: true,
+    });
+  }
+
+  function updateSkillLevel(skillId: string, value: string): void {
+    const level = Number(value);
+    if (level !== 1 && level !== 2 && level !== 3) return;
+    updateSkill(skillId, { minLevel: level });
+  }
+
   function audienceInput(): VacancyAudienceInput | null {
     const values = getValues();
     const skills = selectedSkills.filter(
@@ -156,9 +186,10 @@ export function VacancyPublicationForm({
         return;
       }
       const vacancyId = await createEmployerVacancyAction(parsed.data);
-      router.push(`/employer/vacancies/${vacancyId}`);
+      router.push(`/employer/vacancies/${vacancyId}?created=1`);
       router.refresh();
     } catch (error: unknown) {
+      notify("error", ru.common.actionFailed);
       setError("root", {
         message:
           error instanceof Error ? error.message : ru.common.unknownError,
@@ -237,29 +268,35 @@ export function VacancyPublicationForm({
                 <Input id="title" {...register("title")} />
               </Field>
               <Field label={ru.vacancies.type}>
-                <select
-                  className="h-11 w-full rounded-lg border border-input bg-background px-3"
+                <SelectField
+                  ariaLabel={ru.vacancies.type}
+                  defaultValue="INTERNSHIP"
                   id="type"
-                  {...register("type")}
-                >
-                  <option value="INTERNSHIP">{ru.employer.internshipType}</option>
-                  <option value="PRACTICE">{ru.employer.practiceType}</option>
-                  <option value="JOB">{ru.employer.jobType}</option>
-                </select>
+                  name="type"
+                  onValueChange={updateVacancyType}
+                  options={[
+                    { value: "INTERNSHIP", label: ru.employer.internshipType },
+                    { value: "PRACTICE", label: ru.employer.practiceType },
+                    { value: "JOB", label: ru.employer.jobType },
+                  ]}
+                />
               </Field>
               <Field label={ru.common.city} error={errors.city?.message}>
                 <Input id="city" {...register("city")} />
               </Field>
               <Field label={ru.common.format}>
-                <select
-                  className="h-11 w-full rounded-lg border border-input bg-background px-3"
+                <SelectField
+                  ariaLabel={ru.common.format}
+                  defaultValue="HYBRID"
                   id="workFormat"
-                  {...register("workFormat")}
-                >
-                  <option value="HYBRID">{ru.employer.hybrid}</option>
-                  <option value="ONSITE">{ru.employer.onsite}</option>
-                  <option value="REMOTE">{ru.employer.remote}</option>
-                </select>
+                  name="workFormat"
+                  onValueChange={updateWorkFormat}
+                  options={[
+                    { value: "HYBRID", label: ru.employer.hybrid },
+                    { value: "ONSITE", label: ru.employer.onsite },
+                    { value: "REMOTE", label: ru.employer.remote },
+                  ]}
+                />
               </Field>
               <Field label={ru.employer.seats} error={errors.seats?.message}>
                 <Input
@@ -316,7 +353,7 @@ export function VacancyPublicationForm({
                   const selected = selectedSkill(skill.id);
                   return (
                     <div
-                      className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 rounded-lg border border-border p-3 text-sm"
+                      className="grid grid-cols-[auto_1fr] items-center gap-3 rounded-lg border border-border p-3 text-sm sm:grid-cols-[auto_1fr_auto_auto]"
                       key={skill.id}
                     >
                       <input
@@ -329,7 +366,7 @@ export function VacancyPublicationForm({
                         }
                         aria-label={skill.name}
                       />
-                      <span>{skill.name}</span>
+                      <span className="min-w-0">{skill.name}</span>
                       <label className="flex items-center gap-2">
                         <input
                           className="h-4 w-4 accent-primary"
@@ -344,22 +381,20 @@ export function VacancyPublicationForm({
                         />
                         {ru.employer.required}
                       </label>
-                      <select
-                        className="h-9 rounded-lg border border-input bg-background px-3 disabled:opacity-50"
-                        value={selected?.minLevel ?? 2}
+                      <SelectField
+                        ariaLabel={`${ru.common.level} ${skill.name}`}
+                        className="h-9 w-full sm:w-40"
+                        value={String(selected?.minLevel ?? 2)}
                         disabled={!selected}
-                        onChange={(event) =>
-                          updateSkill(skill.id, {
-                            minLevel: Number(event.target.value),
-                          })
-                        }
-                        aria-label={`${ru.common.level} ${skill.name}`}
                         name={`skill-level-${skill.id}`}
-                      >
-                        <option value="1">{ru.employer.levelShort} 1</option>
-                        <option value="2">{ru.employer.levelShort} 2</option>
-                        <option value="3">{ru.employer.levelShort} 3</option>
-                      </select>
+                        onValueChange={(value) =>
+                          updateSkillLevel(skill.id, value)
+                        }
+                        options={[1, 2, 3].map((level) => ({
+                          value: String(level),
+                          label: skillLevelLabel(level),
+                        }))}
+                      />
                     </div>
                   );
                 })}
@@ -389,7 +424,7 @@ export function VacancyPublicationForm({
                 <div className="flex gap-3">
                   {[1, 2, 3, 4].map((course) => (
                     <label
-                      className="flex h-11 w-11 items-center justify-center rounded-lg border border-border"
+                      className="flex h-11 w-11 items-center justify-center rounded-lg border border-border has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
                       key={course}
                     >
                       <input

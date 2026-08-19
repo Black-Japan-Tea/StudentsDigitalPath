@@ -1,6 +1,7 @@
 import { Save } from "lucide-react";
 import { updateNormAction } from "@/app/(dashboard)/office/actions";
-import { Button } from "@/components/ui/button";
+import { FormActionButton } from "@/components/forms/form-action-button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { officeNorms } from "@/lib/repositories/office-repository";
@@ -20,7 +21,7 @@ export default async function OfficeNormsPage(): Promise<React.ReactElement> {
         {norms.map((norm) => (
           <Card key={norm.id}>
             <CardContent className="p-6">
-              <form
+              <MutationForm
                 action={updateNormAction}
                 className="grid gap-4 lg:grid-cols-[100px_1fr_130px_1fr_auto] lg:items-end"
               >
@@ -50,10 +51,15 @@ export default async function OfficeNormsPage(): Promise<React.ReactElement> {
                   <span>{ru.common.comment}</span>
                   <Input name="comment" defaultValue={norm.comment} />
                 </label>
-                <Button size="icon" type="submit">
+                <FormActionButton
+                  feedback="saved"
+                  size="icon"
+                  type="submit"
+                  aria-label={ru.common.save}
+                >
                   <Save className="h-4 w-4" />
-                </Button>
-              </form>
+                </FormActionButton>
+              </MutationForm>
             </CardContent>
           </Card>
         ))}

@@ -24,7 +24,7 @@ const profile: StudentProfileData = {
   program: { code: "38.03.01", title: "Экономика", level: "BACHELOR" },
   course: 4,
   gpa: 4.7,
-  disciplines: [{ title: "Эконометрика", grade: "5" }],
+  disciplines: [{ id: "discipline-1", title: "Эконометрика", grade: "5" }],
   skills: [
     {
       name: "SQL",
@@ -79,6 +79,19 @@ describe("фильтр приватности", () => {
     );
     expect(visible?.displayName).toBe("Студент Э-402-7");
     expect(visible?.photoUrl).toBeNull();
+    expect(visible?.contacts).toBeNull();
+  });
+
+  it("сохраняет анонимность даже при устаревших разрешающих тумблерах", () => {
+    const visible = filterStudentProfile(
+      profile,
+      {
+        mode: PrivacyMode.ANONYMOUS,
+        sections: defaultPrivacySections,
+      },
+      "partners",
+    );
+    expect(visible?.displayName).toBe("Студент Э-402-7");
     expect(visible?.contacts).toBeNull();
   });
 

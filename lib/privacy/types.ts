@@ -43,7 +43,7 @@ export interface StudentProfileData {
   program: { code: string; title: string; level: string };
   course: number;
   gpa: number;
-  disciplines: readonly { title: string; grade: string }[];
+  disciplines: readonly { id: string; title: string; grade: string }[];
   skills: readonly {
     name: string;
     level: number;

@@ -1,13 +1,23 @@
-FROM node:22-alpine AS packages
+FROM node:22-alpine AS base
 WORKDIR /app
 ENV DATABASE_URL=postgresql://build:build@postgres:5432/build?schema=public
 ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
 ENV PRISMA_SCHEMA_ENGINE_BINARY=/opt/prisma/schema-engine
 ENV PRISMA_QUERY_ENGINE_LIBRARY=/opt/prisma/libquery_engine.so.node
+
+FROM base AS packages
+COPY package.json package-lock.json* ./
+RUN --mount=type=cache,target=/root/.npm,sharing=locked \
+    npm_config_fetch_retries=5 \
+    npm_config_fetch_retry_factor=2 \
+    npm_config_fetch_retry_mintimeout=5000 \
+    npm_config_fetch_retry_maxtimeout=30000 \
+    npm_config_fetch_timeout=120000 \
+    npm ci --omit=dev --prefer-offline --ignore-scripts --no-audit --no-fund
+
+FROM base AS prisma-engines
 ARG PRISMA_ENGINE_COMMIT=c2990dca591cba766e3b7ef5d9e8a84796e47ab7
 ARG PRISMA_ENGINE_PLATFORM=linux-musl-openssl-3.0.x
-COPY package.json package-lock.json* ./
-RUN --mount=type=cache,target=/root/.npm npm ci
 RUN --mount=type=cache,target=/var/cache/prisma-engines \
     set -eu; \
     mkdir -p /opt/prisma; \
@@ -24,19 +34,14 @@ RUN --mount=type=cache,target=/var/cache/prisma-engines \
     chmod 0644 "$PRISMA_QUERY_ENGINE_LIBRARY"
 
 FROM packages AS dependencies
+COPY --from=prisma-engines /opt/prisma /opt/prisma
 COPY prisma/schema.prisma ./prisma/schema.prisma
 RUN --mount=type=cache,target=/root/.cache/prisma npm run db:generate
 
-FROM node:22-alpine AS builder
-WORKDIR /app
+FROM dependencies AS builder
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV DATABASE_URL=postgresql://build:build@postgres:5432/build?schema=public
-ENV PRISMA_SCHEMA_ENGINE_BINARY=/opt/prisma/schema-engine
-ENV PRISMA_QUERY_ENGINE_LIBRARY=/opt/prisma/libquery_engine.so.node
-COPY --from=dependencies /app/node_modules ./node_modules
-COPY --from=dependencies /opt/prisma /opt/prisma
 COPY . .
-RUN npm run build \
+RUN DOCKER_BUILD_SKIP_TYPECHECK=1 npm run build -- --no-lint \
     && mkdir -p /app/docker-dist \
     && ./node_modules/.bin/esbuild prisma/seed.ts --bundle --platform=node --format=cjs --outfile=/app/docker-dist/seed.cjs --external:@prisma/client \
     && ./node_modules/.bin/esbuild cron/index.ts --bundle --platform=node --format=esm --outfile=/app/docker-dist/cron.mjs

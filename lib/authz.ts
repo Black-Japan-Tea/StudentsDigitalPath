@@ -22,6 +22,7 @@ export enum Action {
   INTERNAL_MAINTENANCE = "INTERNAL_MAINTENANCE",
   MANAGE_USERS = "MANAGE_USERS",
   READ_PUBLIC_PROFILE = "READ_PUBLIC_PROFILE",
+  READ_OWN_NOTIFICATIONS = "READ_OWN_NOTIFICATIONS",
 }
 
 export enum ResourceType {
@@ -39,6 +40,7 @@ export enum ResourceType {
   INTEGRATION = "INTEGRATION",
   SYSTEM = "SYSTEM",
   USER = "USER",
+  NOTIFICATION = "NOTIFICATION",
 }
 
 export enum PublicActorRole {
@@ -88,6 +90,7 @@ const roleActions: Readonly<Record<Role, ReadonlySet<Action>>> = {
     Action.MANAGE_INVITATION,
     Action.READ_INTERNSHIP,
     Action.TRANSITION_INTERNSHIP,
+    Action.READ_OWN_NOTIFICATIONS,
   ]),
   [Role.EMPLOYER]: new Set([
     Action.READ_STUDENT_PROFILE,
@@ -97,12 +100,14 @@ const roleActions: Readonly<Record<Role, ReadonlySet<Action>>> = {
     Action.MANAGE_INVITATION,
     Action.READ_INTERNSHIP,
     Action.TRANSITION_INTERNSHIP,
+    Action.READ_OWN_NOTIFICATIONS,
   ]),
   [Role.DEPT]: new Set([
     Action.READ_STUDENT_PROFILE,
     Action.READ_VACANCY,
     Action.READ_INTERNSHIP,
     Action.TRANSITION_INTERNSHIP,
+    Action.READ_OWN_NOTIFICATIONS,
   ]),
   [Role.CAREER]: new Set([
     Action.READ_ANALYTICS,
@@ -115,8 +120,12 @@ const roleActions: Readonly<Record<Role, ReadonlySet<Action>>> = {
     Action.MANAGE_SKILLS,
     Action.MANAGE_NORMS,
     Action.RUN_INTEGRATION,
+    Action.READ_OWN_NOTIFICATIONS,
   ]),
-  [Role.MANAGEMENT]: new Set([Action.READ_ANALYTICS]),
+  [Role.MANAGEMENT]: new Set([
+    Action.READ_ANALYTICS,
+    Action.READ_OWN_NOTIFICATIONS,
+  ]),
   [Role.ADMIN]: new Set(Object.values(Action)),
 };
 
@@ -127,6 +136,7 @@ const ownershipActions = new Set<Action>([
   Action.MANAGE_RESUME,
   Action.MANAGE_OWN_APPLICATION,
   Action.MANAGE_OWN_VACANCY,
+  Action.READ_OWN_NOTIFICATIONS,
 ]);
 
 function ownsResource(user: AuthzUser, resource: ResourceContext): boolean {

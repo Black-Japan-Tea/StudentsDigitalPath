@@ -12,7 +12,9 @@ import React from "react";
 import { auth } from "@/auth";
 import { PDF_FONT_FAMILY, registerPdfFonts } from "@/lib/pdf/fonts";
 import { PDF_COLORS } from "@/lib/pdf/theme";
+import { timestampedPdfFilename } from "@/lib/exports/filename";
 import { getResume } from "@/lib/repositories/resume-repository";
+import type { ResumeSkillContent } from "@/lib/resume/content";
 import { ru } from "@/locales/ru";
 
 const styles = StyleSheet.create({
@@ -48,6 +50,18 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   item: { marginBottom: 5, lineHeight: 1.4 },
+  skillRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 5,
+    marginBottom: 5,
+  },
+  skillText: { flexGrow: 1, flexBasis: 0, lineHeight: 1.4 },
+  verifiedSkill: {
+    color: PDF_COLORS.success,
+    fontSize: 10,
+    fontWeight: 700,
+  },
 });
 
 interface PdfRouteProps {
@@ -71,6 +85,9 @@ export async function GET(
     },
     id,
   );
+  const filename = timestampedPdfFilename(
+    `resume-${resume.locale.toLowerCase()}`,
+  );
   const labels =
     resume.locale === ResumeLocale.RU
       ? ru.resume.sectionsRu
@@ -79,7 +96,7 @@ export async function GET(
   const primaryColumn = isInternship ? (
     <View style={styles.column}>
       <PdfSection title={labels.education} items={[resume.content.education]} />
-      <PdfSection title={labels.skills} items={resume.content.skills} />
+      <PdfSkillSection title={labels.skills} skills={resume.content.skills} />
       <PdfSection title={labels.languages} items={resume.content.languages} />
     </View>
   ) : (
@@ -118,7 +135,7 @@ export async function GET(
   ) : (
     <View style={styles.column}>
       <PdfSection title={labels.education} items={[resume.content.education]} />
-      <PdfSection title={labels.skills} items={resume.content.skills} />
+      <PdfSkillSection title={labels.skills} skills={resume.content.skills} />
       <PdfSection title={labels.languages} items={resume.content.languages} />
     </View>
   );
@@ -141,11 +158,34 @@ export async function GET(
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="resume-${resume.locale.toLowerCase()}.pdf"`,
+      "Content-Disposition": `inline; filename="${filename}"`,
       "Cache-Control": "private, no-store",
     },
   });
 }
+
+function PdfSkillSection({
+  title,
+  skills,
+}: {
+  title: string;
+  skills: ResumeSkillContent[];
+}): React.ReactElement {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.title}>{title}</Text>
+      {skills.map((skill, index) => (
+        <View style={styles.skillRow} key={`${skill.name}-${index}`}>
+          <Text style={styles.skillText}>
+            {skill.name} · {skill.level}
+          </Text>
+          {skill.verified ? <Text style={styles.verifiedSkill}>✓</Text> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function PdfSection({
   title,
   items,

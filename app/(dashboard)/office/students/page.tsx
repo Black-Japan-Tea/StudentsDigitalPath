@@ -4,11 +4,41 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import {
+  SortableTableHeader,
+  type SortDirection,
+} from "@/components/ui/sortable-table-header";
 import { officeStudents } from "@/lib/repositories/office-repository";
 import { requireUser } from "@/lib/session";
 import { ru } from "@/locales/ru";
 interface OfficeStudentsPageProps {
-  searchParams: Promise<{ q?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+const studentSortKeys = [
+  "name",
+  "program",
+  "course",
+  "gpa",
+  "completion",
+  "resumes",
+] as const;
+type StudentSortKey = (typeof studentSortKeys)[number];
+const russianCollator = new Intl.Collator("ru", { sensitivity: "base" });
+
+function isStudentSortKey(value: string | undefined): value is StudentSortKey {
+  return studentSortKeys.some((key) => key === value);
+}
+
+function compareStudents(
+  left: Awaited<ReturnType<typeof officeStudents>>[number],
+  right: Awaited<ReturnType<typeof officeStudents>>[number],
+  sort: StudentSortKey,
+): number {
+  if (sort === "course" || sort === "gpa" || sort === "completion" || sort === "resumes") {
+    return left[sort] - right[sort];
+  }
+  return russianCollator.compare(left[sort], right[sort]);
 }
 
 export default async function OfficeStudentsPage({
@@ -17,7 +47,13 @@ export default async function OfficeStudentsPage({
   const user = await requireUser();
   const params = await searchParams;
   const query = typeof params.q === "string" ? params.q.trim() : "";
-  const students = await officeStudents(user, query || undefined);
+  const sortValue = typeof params.sort === "string" ? params.sort : undefined;
+  const sort: StudentSortKey = isStudentSortKey(sortValue) ? sortValue : "name";
+  const direction: SortDirection = params.direction === "desc" ? "desc" : "asc";
+  const students = (await officeStudents(user, query || undefined)).toSorted(
+    (left, right) => compareStudents(left, right, sort) * (direction === "asc" ? 1 : -1),
+  );
+  const sortQuery = { q: query || undefined };
   return (
     <div className="page-shell space-y-6">
       <div>
@@ -43,12 +79,12 @@ export default async function OfficeStudentsPage({
           <table className="w-full min-w-[800px] text-sm">
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
-                <th className="px-3 py-3">{ru.common.student}</th>
-                <th className="px-3 py-3">{ru.common.program}</th>
-                <th className="px-3 py-3">{ru.profile.course}</th>
-                <th className="px-3 py-3">{ru.profile.gpa}</th>
-                <th className="px-3 py-3">{ru.profile.title}</th>
-                <th className="px-3 py-3">{ru.resume.title}</th>
+                <SortableTableHeader label={ru.common.student} sortKey="name" activeSort={sort} activeDirection={direction} query={sortQuery} />
+                <SortableTableHeader label={ru.common.program} sortKey="program" activeSort={sort} activeDirection={direction} query={sortQuery} />
+                <SortableTableHeader label={ru.profile.course} sortKey="course" activeSort={sort} activeDirection={direction} query={sortQuery} />
+                <SortableTableHeader label={ru.profile.gpa} sortKey="gpa" activeSort={sort} activeDirection={direction} query={sortQuery} />
+                <SortableTableHeader label={ru.profile.title} sortKey="completion" activeSort={sort} activeDirection={direction} query={sortQuery} />
+                <SortableTableHeader label={ru.office.resumeCount} sortKey="resumes" activeSort={sort} activeDirection={direction} query={sortQuery} />
               </tr>
             </thead>
             <tbody>

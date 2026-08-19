@@ -7,18 +7,29 @@ import {
 } from "@/app/(dashboard)/office/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FormActionButton } from "@/components/forms/form-action-button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SelectField } from "@/components/ui/select-field";
 import { officeSkills } from "@/lib/repositories/office-repository";
 import { requireUser } from "@/lib/session";
 import { ru } from "@/locales/ru";
 
 const categories = ["HARD", "SOFT", "DIGITAL", "LANGUAGE", "DOMAIN"] as const;
 
-export default async function OfficeSkillsPage(): Promise<React.ReactElement> {
+interface OfficeSkillsPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function OfficeSkillsPage({
+  searchParams,
+}: OfficeSkillsPageProps): Promise<React.ReactElement> {
   const user = await requireUser();
-  const { skills, candidates } = await officeSkills(user);
+  const params = await searchParams;
+  const query = typeof params.q === "string" ? params.q.trim() : "";
+  const { skills, candidates } = await officeSkills(user, query || undefined);
   return (
     <div className="page-shell space-y-6">
       <div>
@@ -28,10 +39,18 @@ export default async function OfficeSkillsPage(): Promise<React.ReactElement> {
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <Card>
           <CardHeader>
-            <div className="relative">
-              <Search className="absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
-              <Input className="pl-10" placeholder={ru.office.skillSearch} />
-            </div>
+            <form className="flex gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                  className="pl-10"
+                  defaultValue={query}
+                  name="q"
+                  placeholder={ru.office.skillSearch}
+                />
+              </div>
+              <Button type="submit">{ru.common.search}</Button>
+            </form>
           </CardHeader>
           <CardContent className="max-h-[760px] space-y-2 overflow-y-auto">
             {skills.map((skill) => (
@@ -47,41 +66,40 @@ export default async function OfficeSkillsPage(): Promise<React.ReactElement> {
                     </Badge>
                   </span>
                 </summary>
-                <form
+                <MutationForm
                   action={updateSkillAction}
                   className="mt-4 grid gap-3 md:grid-cols-2"
                 >
                   <input type="hidden" name="id" value={skill.id} />
                   <Input name="name" defaultValue={skill.name} required />
-                  <select
-                    className="h-11 rounded-lg border border-input bg-background px-3"
+                  <SelectField
+                    ariaLabel={ru.office.category}
                     name="category"
                     defaultValue={skill.category}
-                  >
-                    {categories.map((category) => (
-                      <option value={category} key={category}>
-                        {ru.statusLabels.skillCategory[category]}
-                      </option>
-                    ))}
-                  </select>
+                    options={categories.map((category) => ({
+                      value: category,
+                      label: ru.statusLabels.skillCategory[category],
+                    }))}
+                  />
                   <Input
                     className="md:col-span-2"
                     name="aliases"
                     defaultValue={skill.aliases.join(", ")}
                   />
-                  <select
-                    className="h-11 rounded-lg border border-input bg-background px-3"
+                  <SelectField
+                    ariaLabel={ru.common.status}
                     name="isActive"
                     defaultValue={String(skill.active)}
-                  >
-                    <option value="true">{ru.common.active}</option>
-                    <option value="false">{ru.common.hidden}</option>
-                  </select>
-                  <Button type="submit">
+                    options={[
+                      { value: "true", label: ru.common.active },
+                      { value: "false", label: ru.common.hidden },
+                    ]}
+                  />
+                  <FormActionButton feedback="saved" type="submit">
                     <Check className="h-4 w-4" />
                     {ru.common.save}
-                  </Button>
-                </form>
+                  </FormActionButton>
+                </MutationForm>
               </details>
             ))}
           </CardContent>
@@ -95,24 +113,23 @@ export default async function OfficeSkillsPage(): Promise<React.ReactElement> {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <form action={createSkillAction} className="space-y-4">
+              <MutationForm action={createSkillAction} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">{ru.common.title}</Label>
                   <Input id="name" name="name" required />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="category">{ru.office.category}</Label>
-                  <select
-                    className="h-11 w-full rounded-lg border border-input bg-background px-3"
+                  <SelectField
+                    ariaLabel={ru.office.category}
+                    defaultValue={categories[0]}
                     id="category"
                     name="category"
-                  >
-                    {categories.map((category) => (
-                      <option value={category} key={category}>
-                        {ru.statusLabels.skillCategory[category]}
-                      </option>
-                    ))}
-                  </select>
+                    options={categories.map((category) => ({
+                      value: category,
+                      label: ru.statusLabels.skillCategory[category],
+                    }))}
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="aliases">{ru.office.aliases}</Label>
@@ -122,7 +139,7 @@ export default async function OfficeSkillsPage(): Promise<React.ReactElement> {
                   <Sparkles className="h-4 w-4" />
                   {ru.profile.addSkill}
                 </Button>
-              </form>
+              </MutationForm>
             </CardContent>
           </Card>
           <Card>
@@ -142,7 +159,7 @@ export default async function OfficeSkillsPage(): Promise<React.ReactElement> {
                     {ru.statusLabels.skillCandidateSource[candidate.sourceType]} ·{" "}
                     {candidate.sourceId}
                   </p>
-                  <form
+                  <MutationForm
                     action={mapSkillCandidateAction}
                     className="mt-3 space-y-2"
                   >
@@ -151,22 +168,22 @@ export default async function OfficeSkillsPage(): Promise<React.ReactElement> {
                       name="candidateId"
                       value={candidate.id}
                     />
-                    <select
-                      className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                    <SelectField
+                      ariaLabel={ru.office.map}
+                      className="h-10"
+                      defaultValue={skills[0]?.id ?? ""}
                       name="skillId"
-                    >
-                      {skills.map((skill) => (
-                        <option value={skill.id} key={skill.id}>
-                          {skill.name}
-                        </option>
-                      ))}
-                    </select>
+                      options={skills.map((skill) => ({
+                        value: skill.id,
+                        label: skill.name,
+                      }))}
+                    />
                     <Button className="w-full" size="sm" type="submit">
                       <Check className="h-4 w-4" />
                       {ru.office.map}
                     </Button>
-                  </form>
-                  <form action={rejectSkillCandidateAction} className="mt-2">
+                  </MutationForm>
+                  <MutationForm action={rejectSkillCandidateAction} className="mt-2">
                     <input
                       type="hidden"
                       name="candidateId"
@@ -181,7 +198,7 @@ export default async function OfficeSkillsPage(): Promise<React.ReactElement> {
                       <X className="h-4 w-4" />
                       {ru.office.reject}
                     </Button>
-                  </form>
+                  </MutationForm>
                 </div>
               ))}
               {candidates.length === 0 ? (

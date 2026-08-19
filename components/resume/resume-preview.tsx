@@ -1,5 +1,6 @@
 import { Mail } from "lucide-react";
 import { ResumeTemplate } from "@prisma/client";
+import { SkillList } from "@/components/profile/skill-list";
 import type { ResumeContent } from "@/lib/resume/content";
 import { ru } from "@/locales/ru";
 
@@ -16,7 +17,7 @@ export function ResumePreview({
     locale === "RU" ? ru.resume.sectionsRu : ru.resume.sectionsEn;
   const isInternship = template === ResumeTemplate.INTERNSHIP;
   return (
-    <article className="mx-auto min-h-[900px] w-full max-w-[720px] bg-white p-10 text-slate-900 shadow-card">
+    <article className="mx-auto min-h-[900px] w-full max-w-[720px] bg-white p-6 text-slate-900 shadow-card sm:p-10">
       <header
         className={
           isInternship
@@ -41,7 +42,7 @@ export function ResumePreview({
       >
         {isInternship ? (
           <aside className="space-y-7 rounded-xl border border-slate-200 p-5">
-            <ResumeSidebar content={content} labels={labels} />
+            <ResumeSidebar content={content} labels={labels} locale={locale} />
           </aside>
         ) : null}
         <div className="space-y-7">
@@ -54,7 +55,7 @@ export function ResumePreview({
                 </div>
               ))
             ) : (
-              <p className="text-sm text-slate-400">—</p>
+              <p className="text-sm text-slate-500">—</p>
             )}
           </ResumeSection>
           <ResumeSection title={labels.projects}>
@@ -73,11 +74,11 @@ export function ResumePreview({
         </div>
         {!isInternship ? (
           <aside className="space-y-7">
-            <ResumeSidebar content={content} labels={labels} />
+            <ResumeSidebar content={content} labels={labels} locale={locale} />
           </aside>
         ) : null}
       </div>
-      <footer className="mt-10 flex items-center gap-2 border-t border-slate-200 pt-4 text-xs text-slate-400">
+      <footer className="mt-10 flex items-center gap-2 border-t border-slate-200 pt-4 text-xs text-slate-500">
         <Mail className="h-3 w-3" />
         {locale === "RU" ? ru.resume.generatedBy : ru.resume.generatedByEn}
       </footer>
@@ -95,9 +96,11 @@ interface ResumeLabels {
 function ResumeSidebar({
   content,
   labels,
+  locale,
 }: {
   content: ResumeContent;
   labels: ResumeLabels;
+  locale: "RU" | "EN";
 }): React.ReactElement {
   return (
     <>
@@ -105,11 +108,11 @@ function ResumeSidebar({
         <p className="text-sm leading-relaxed">{content.education}</p>
       </ResumeSection>
       <ResumeSection title={labels.skills}>
-        <ul className="space-y-1 text-sm">
-          {content.skills.map((skill) => (
-            <li key={skill}>• {skill}</li>
-          ))}
-        </ul>
+        <SkillList
+          locale={locale}
+          skills={content.skills}
+          tone="resume"
+        />
       </ResumeSection>
       <ResumeSection title={labels.languages}>
         <ul className="space-y-1 text-sm">

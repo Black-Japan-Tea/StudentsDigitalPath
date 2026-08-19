@@ -18,8 +18,14 @@ import {
 import { EmployerVisibleProfile } from "@/components/profile/profile-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  SortableTableHeader,
+  type SortDirection,
+} from "@/components/ui/sortable-table-header";
 import type { PrivacyDashboard } from "@/lib/repositories/privacy-repository";
+import { profileSectionKeys } from "@/lib/privacy/types";
 import type { PrivacyAudience, ProfileSectionKey } from "@/lib/privacy/types";
 import { formatDate } from "@/lib/utils";
 import { ru } from "@/locales/ru";
@@ -48,6 +54,14 @@ const modes = [
 const sectionLabels: Readonly<Record<ProfileSectionKey, string>> = {
   ...ru.privacy.sections,
 };
+const privacySortKeys = ["section", "staff", "partners", "public"] as const;
+type PrivacySortKey = (typeof privacySortKeys)[number];
+const russianCollator = new Intl.Collator("ru", { sensitivity: "base" });
+const emptySortQuery: Readonly<Record<string, string | undefined>> = {};
+
+function isPrivacySortKey(value: string | undefined): value is PrivacySortKey {
+  return privacySortKeys.some((key) => key === value);
+}
 
 const audiences: readonly {
   key: PrivacyAudience;
@@ -61,9 +75,21 @@ const audiences: readonly {
 
 export function PrivacyCenter({
   data,
+  sort: rawSort,
+  direction,
 }: {
   data: PrivacyDashboard;
+  sort: string | undefined;
+  direction: SortDirection;
 }): React.ReactElement {
+  const sort: PrivacySortKey = isPrivacySortKey(rawSort) ? rawSort : "section";
+  const sections = profileSectionKeys.toSorted((left, right) => {
+    const comparison =
+      sort === "section"
+        ? russianCollator.compare(sectionLabels[left], sectionLabels[right])
+        : Number(data.sections[left][sort]) - Number(data.sections[right][sort]);
+    return comparison * (direction === "asc" ? 1 : -1);
+  });
   return (
     <div className="page-shell space-y-6">
       <div>
@@ -75,10 +101,11 @@ export function PrivacyCenter({
         {modes.map((mode) => {
           const active = data.mode === mode.value;
           return (
-            <form action={updatePrivacyModeAction} key={mode.value}>
+            <MutationForm action={updatePrivacyModeAction} key={mode.value}>
               <input type="hidden" name="mode" value={mode.value} />
               <button
                 type="submit"
+                aria-pressed={active}
                 className={`flex h-full min-h-36 w-full items-start gap-4 rounded-xl border p-5 text-left transition-colors ${
                   active
                     ? "border-primary bg-primary/5 ring-1 ring-primary"
@@ -100,7 +127,7 @@ export function PrivacyCenter({
                   </span>
                 </span>
               </button>
-            </form>
+            </MutationForm>
           );
         })}
       </div>
@@ -108,8 +135,8 @@ export function PrivacyCenter({
         <Badge variant="warning">{ru.privacy.CUSTOM}</Badge>
       ) : null}
 
-      <div className="grid gap-6 2xl:grid-cols-[1.35fr_0.65fr]">
-        <Card>
+      <div className="space-y-4">
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-primary" />
@@ -120,25 +147,30 @@ export function PrivacyCenter({
             <table className="w-full min-w-[720px] border-separate border-spacing-0 text-sm">
               <thead>
                 <tr>
-                  <th className="border-b border-border px-4 py-3 text-left font-medium text-muted-foreground">
-                    {ru.privacy.section}
-                  </th>
+                  <SortableTableHeader
+                    activeDirection={direction}
+                    activeSort={sort}
+                    className="border-b border-border px-4 text-left"
+                    label={ru.privacy.section}
+                    query={emptySortQuery}
+                    sortKey="section"
+                  />
                   {audiences.map((audience) => (
-                    <th
-                      className="border-b border-border px-4 py-3 text-center font-medium text-muted-foreground"
+                    <SortableTableHeader
+                      activeDirection={direction}
+                      activeSort={sort}
+                      className="border-b border-border px-4 text-center"
                       key={audience.key}
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <audience.icon className="h-4 w-4" />
-                        {audience.label}
-                      </span>
-                    </th>
+                      label={audience.label}
+                      query={emptySortQuery}
+                      sortKey={audience.key}
+                    />
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {Object.entries(sectionLabels).map(([rawSection, label]) => {
-                  const section = rawSection as ProfileSectionKey;
+                {sections.map((section) => {
+                  const label = sectionLabels[section];
                   return (
                     <tr key={section}>
                       <td className="border-b border-border px-4 py-4 font-medium">
@@ -151,7 +183,7 @@ export function PrivacyCenter({
                             className="border-b border-border px-4 py-3 text-center"
                             key={audience.key}
                           >
-                            <form action={updateSectionAction}>
+                            <MutationForm action={updateSectionAction}>
                               <input
                                 type="hidden"
                                 name="section"
@@ -170,6 +202,7 @@ export function PrivacyCenter({
                               <button
                                 type="submit"
                                 aria-label={`${label}: ${audience.label}`}
+                                aria-pressed={visible}
                                 className={`inline-flex h-8 w-12 items-center rounded-full border-4 border-transparent transition-colors ${visible ? "justify-end bg-success" : "justify-start bg-secondary"}`}
                               >
                                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-sm">
@@ -180,7 +213,7 @@ export function PrivacyCenter({
                                   )}
                                 </span>
                               </button>
-                            </form>
+                            </MutationForm>
                           </td>
                         );
                       })}
@@ -192,53 +225,59 @@ export function PrivacyCenter({
           </CardContent>
         </Card>
 
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>{ru.profile.employerView}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {data.employerPreview ? (
-                <EmployerVisibleProfile profile={data.employerPreview} />
-              ) : (
-                <div className="rounded-xl bg-secondary/60 p-5 text-center">
-                  <LockKeyhole className="mx-auto h-7 w-7 text-muted-foreground" />
-                  <p className="mt-3 text-sm font-medium">
-                    {ru.privacy.privateDescription}
-                  </p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>{ru.privacy.partnerConsent}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center justify-between gap-4">
-                <Badge
-                  variant={
-                    data.partnerConsentActive ? "success" : "destructive"
-                  }
-                >
-                  {data.partnerConsentActive
-                    ? ru.privacy.consentActive
-                    : ru.privacy.consentRevoked}
-                </Badge>
-                {data.partnerConsentActive ? (
-                  <form action={revokePartnerSharingAction}>
-                    <Button type="submit" variant="outline">
-                      {ru.privacy.revokeConsent}
-                    </Button>
-                  </form>
-                ) : null}
+        <Card className="min-w-0">
+          <CardHeader>
+            <CardTitle>{ru.profile.employerView}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {data.employerPreview ? (
+              <EmployerVisibleProfile profile={data.employerPreview} wide />
+            ) : (
+              <div className="rounded-xl bg-secondary/60 p-5 text-center">
+                <LockKeyhole className="mx-auto h-7 w-7 text-muted-foreground" />
+                <p className="mt-3 text-sm font-medium">
+                  {ru.privacy.privateDescription}
+                </p>
               </div>
-              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-                {ru.privacy.revokeImpact}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-start gap-4">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Building2 className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-3">
+                  <CardTitle>{ru.privacy.partnerConsent}</CardTitle>
+                  <Badge
+                    variant={
+                      data.partnerConsentActive ? "success" : "destructive"
+                    }
+                  >
+                    {data.partnerConsentActive
+                      ? ru.privacy.consentActive
+                      : ru.privacy.consentRevoked}
+                  </Badge>
+                </div>
+                <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+                  {ru.privacy.revokeImpact}
+                </p>
+              </div>
+            </div>
+            {data.partnerConsentActive ? (
+              <div className="shrink-0">
+                <MutationForm action={revokePartnerSharingAction}>
+                  <Button type="submit" variant="outline">
+                    {ru.privacy.revokeConsent}
+                  </Button>
+                </MutationForm>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
       </div>
 
       <Card>

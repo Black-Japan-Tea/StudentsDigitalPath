@@ -2,8 +2,14 @@ node_modules
 .next
 .cache
 .git
+.vercel
+.agents
+AGENTS.md
+CLAUDE.md
+skills-lock.json
 storage
 test-results
+trace-kanban-*
 playwright-report
 coverage
 docker

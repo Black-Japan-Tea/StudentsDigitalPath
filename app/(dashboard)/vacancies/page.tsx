@@ -10,11 +10,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 import {
   listVacanciesForStudent,
   vacancyFilterOptions,
 } from "@/lib/repositories/vacancy-repository";
 import { requireUser } from "@/lib/session";
+import { formatRussianCount } from "@/lib/format/count";
 import { ru } from "@/locales/ru";
 
 interface VacanciesPageProps {
@@ -64,7 +66,10 @@ export default async function VacanciesPage({
         </div>
         <Badge variant="success" className="w-fit gap-2 px-4 py-2">
           <Sparkles className="h-4 w-4" />
-          {vacancies.length} {ru.vacancies.selectedOffersSuffix}
+          {formatRussianCount(
+            vacancies.length,
+            ru.vacancies.selectedOffersForms,
+          )}
         </Badge>
       </div>
       <div className="grid gap-6 xl:grid-cols-[300px_1fr]">
@@ -206,19 +211,13 @@ function FilterSelect({
       <label className="text-sm font-medium" htmlFor={name}>
         {label}
       </label>
-      <select
-        className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+      <SelectField
+        ariaLabel={label}
         id={name}
         name={name}
         defaultValue={value}
-      >
-        <option value="">{ru.common.all}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+        options={[{ value: "", label: ru.common.all }, ...options]}
+      />
     </div>
   );
 }

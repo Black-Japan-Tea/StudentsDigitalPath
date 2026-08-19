@@ -11,11 +11,14 @@ import {
   XCircle,
 } from "lucide-react";
 import { applyToVacancyAction } from "@/app/(dashboard)/vacancies/actions";
+import { SkillVerificationMark } from "@/components/profile/skill-list";
 import { MatchRing } from "@/components/vacancies/match-ring";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { SelectField } from "@/components/ui/select-field";
 import { getVacancyForStudent } from "@/lib/repositories/vacancy-repository";
 import { requireUser } from "@/lib/session";
 import { formatRub } from "@/lib/utils";
@@ -34,6 +37,9 @@ export default async function VacancyPage({
   const salary = vacancy.salaryFromRub
     ? `${formatRub(vacancy.salaryFromRub)} — ${vacancy.salaryToRub ? formatRub(vacancy.salaryToRub) : ""}`
     : ru.vacancies.salaryNotSpecified;
+  const verifiedSkillOrigins = new Map(
+    vacancy.verifiedProfileSkills.map((skill) => [skill.name, skill.origin]),
+  );
   return (
     <div className="page-shell space-y-6">
       <Button asChild variant="ghost">
@@ -106,19 +112,25 @@ export default async function VacancyPage({
                 const missing = vacancy.match.missingRequired.some(
                   (item) => item.skill === skill,
                 );
+                const verifiedOrigin = verifiedSkillOrigins.get(skill);
                 return (
                   <div
-                    className="flex items-center justify-between rounded-lg border border-border px-4 py-3"
+                    className="flex flex-col gap-2 rounded-lg border border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
                     key={skill}
                   >
-                    <span className="font-medium">{skill}</span>
+                    <span className="flex min-w-0 items-center gap-2 font-medium">
+                      <span className="break-words">{skill}</span>
+                      {verifiedOrigin ? (
+                        <SkillVerificationMark origin={verifiedOrigin} />
+                      ) : null}
+                    </span>
                     {missing ? (
-                      <span className="flex items-center gap-2 text-sm text-destructive">
+                      <span className="flex items-center gap-2 self-end text-sm text-destructive sm:self-auto">
                         <XCircle className="h-4 w-4" />
                         {ru.vacancies.strengthen}
                       </span>
                     ) : (
-                      <span className="flex items-center gap-2 text-sm text-success">
+                      <span className="flex items-center gap-2 self-end text-sm text-success sm:self-auto">
                         <CheckCircle2 className="h-4 w-4" />
                         {ru.vacancies.presentInProfile}
                       </span>
@@ -135,7 +147,7 @@ export default async function VacancyPage({
               <CardTitle>{ru.vacancies.match}</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {Object.entries(vacancy.match.breakdown).map(([key, value]) => (
                   <div
                     className="rounded-lg bg-secondary/60 p-3 text-center"
@@ -181,23 +193,21 @@ export default async function VacancyPage({
                   {ru.vacancies.alreadyApplied}
                 </div>
               ) : (
-                <form action={applyToVacancyAction} className="space-y-4">
+                <MutationForm action={applyToVacancyAction} className="space-y-4">
                   <input type="hidden" name="vacancyId" value={vacancy.id} />
                   <div className="space-y-2">
                     <Label htmlFor="resumeId">{ru.vacancies.resume}</Label>
-                    <select
-                      className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                    <SelectField
+                      ariaLabel={ru.vacancies.resume}
+                      defaultValue={vacancy.resumes[0]?.id ?? ""}
                       id="resumeId"
                       name="resumeId"
                       required
-                    >
-                      {vacancy.resumes.map((resume) => (
-                        <option value={resume.id} key={resume.id}>
-                          {resume.title} ·{" "}
-                          {ru.statusLabels.resumeLocale[resume.locale]}
-                        </option>
-                      ))}
-                    </select>
+                      options={vacancy.resumes.map((resume) => ({
+                        value: resume.id,
+                        label: `${resume.title} · ${ru.statusLabels.resumeLocale[resume.locale]}`,
+                      }))}
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="coverLetter">
@@ -215,7 +225,7 @@ export default async function VacancyPage({
                     <ShieldCheck className="h-4 w-4" />
                     {ru.vacancies.apply}
                   </Button>
-                </form>
+                </MutationForm>
               )}
             </CardContent>
           </Card>

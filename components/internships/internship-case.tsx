@@ -19,10 +19,16 @@ import { assignUniversitySupervisorAction } from "@/app/(dashboard)/internships/
 import { StatusStepper } from "@/components/internships/status-stepper";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { StatusBadge } from "@/components/ui/status-badge";
 import type { InternshipDetails } from "@/lib/repositories/internship-query-repository";
 import { formatDate } from "@/lib/utils";
+import {
+  formatDeadline,
+  formatLongDateTime,
+} from "@/lib/format/date-time";
 import { ru } from "@/locales/ru";
 
 const nextByStatus: Readonly<
@@ -95,11 +101,13 @@ export function InternshipCase({
                   {ru.internship.applicationNumber}
                   {internship.id.replace(/\D/g, "")}
                 </Badge>
-                <Badge
+                <StatusBadge
+                  description={
+                    ru.statusDescriptions.internship[internship.status]
+                  }
+                  label={ru.statusLabels.internship[internship.status]}
                   variant={internship.overdue ? "destructive" : "secondary"}
-                >
-                  {ru.statusLabels.internship[internship.status]}
-                </Badge>
+                />
               </div>
               <h1 className="mt-4 text-2xl font-bold">
                 {internship.positionTitle}
@@ -147,7 +155,11 @@ export function InternshipCase({
                     ) : null}
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge
+                    <StatusBadge
+                      description={
+                        ru.statusDescriptions.document[document.status]
+                      }
+                      label={ru.statusLabels.document[document.status]}
                       variant={
                         document.status === InternshipDocumentStatus.SIGNED
                           ? "success"
@@ -156,9 +168,7 @@ export function InternshipCase({
                             ? "destructive"
                             : "secondary"
                       }
-                    >
-                      {ru.statusLabels.document[document.status]}
-                    </Badge>
+                    />
                     {document.fileReady ? (
                       <Button asChild size="icon" variant="outline">
                         <a
@@ -197,7 +207,7 @@ export function InternshipCase({
                     {ru.statusLabels.internship[event.toStatus]}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {event.actor} · {formatDate(event.at)}
+                    {event.actor} · {formatLongDateTime(event.at)}
                   </p>
                   {event.comment ? (
                     <p className="mt-2 text-sm text-muted-foreground">
@@ -239,12 +249,12 @@ export function InternshipCase({
                 <Info
                   icon={Clock3}
                   label={ru.internship.sla}
-                  value={formatDate(internship.slaDueAt)}
+                  value={formatDeadline(internship.slaDueAt)}
                 />
               ) : null}
               {role === Role.DEPT &&
               internship.status === InternshipStatus.ASSIGNMENT ? (
-                <form
+                <MutationForm
                   action={assignUniversitySupervisorAction}
                   className="space-y-3 border-t border-border pt-4"
                 >
@@ -267,7 +277,7 @@ export function InternshipCase({
                   <Button className="w-full" type="submit">
                     {ru.internship.assignUniversitySupervisor}
                   </Button>
-                </form>
+                </MutationForm>
               ) : null}
             </CardContent>
           </Card>
@@ -284,7 +294,7 @@ export function InternshipCase({
                 </p>
               </div>
               {canTransition && target ? (
-                <form action={transitionInternshipAction} className="mt-5">
+                <MutationForm action={transitionInternshipAction} className="mt-5">
                   <input
                     type="hidden"
                     name="internshipId"
@@ -295,10 +305,10 @@ export function InternshipCase({
                     <CheckCircle2 className="h-4 w-4" />
                     {ru.internship.approve}
                   </Button>
-                </form>
+                </MutationForm>
               ) : null}
               {canReject ? (
-                <form
+                <MutationForm
                   action={transitionInternshipAction}
                   className="mt-3 space-y-2"
                 >
@@ -321,10 +331,10 @@ export function InternshipCase({
                   <Button className="w-full" variant="outline" type="submit">
                     {ru.internship.reject}
                   </Button>
-                </form>
+                </MutationForm>
               ) : null}
               {canCancel ? (
-                <form
+                <MutationForm
                   action={transitionInternshipAction}
                   className="mt-3 space-y-2"
                 >
@@ -347,7 +357,7 @@ export function InternshipCase({
                   <Button className="w-full" variant="ghost" type="submit">
                     {ru.internship.cancel}
                   </Button>
-                </form>
+                </MutationForm>
               ) : null}
             </CardContent>
           </Card>

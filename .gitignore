@@ -7,6 +7,7 @@
 
 # local build and tool caches
 /.cache/
+/trace-kanban-*/
 
 # tests
 /coverage
@@ -29,6 +30,11 @@
 *.log
 .DS_Store
 Thumbs.db
+/.vercel/
+/.agents/
+/AGENTS.md
+/CLAUDE.md
+/skills-lock.json
 
 # TypeScript
 *.tsbuildinfo

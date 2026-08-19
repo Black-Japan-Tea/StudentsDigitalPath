@@ -1,15 +1,19 @@
-import { Search, SlidersHorizontal, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
 import { CandidateCard } from "@/components/employer/candidate-card";
+import { CandidateGpaFilter } from "@/components/employer/candidate-gpa-filter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 import {
   candidateFilterOptions,
   listCandidates,
   listEmployerVacancies,
+  type CandidateFilters,
 } from "@/lib/repositories/employer-repository";
 import { requireUser } from "@/lib/session";
+import { formatRussianCount } from "@/lib/format/count";
 import { ru } from "@/locales/ru";
 
 interface CandidatesPageProps {
@@ -30,8 +34,9 @@ export default async function CandidatesPage({
     vacancyId: textParam(params.vacancyId),
     sort: params.sort === "gpa" ? ("gpa" as const) : ("score" as const),
   };
+  const requestedPage = positiveIntegerParam(params.page);
   const [candidates, vacancies, options] = await Promise.all([
-    listCandidates(user, filters),
+    listCandidates(user, filters, requestedPage),
     listEmployerVacancies(user),
     candidateFilterOptions(user),
   ]);
@@ -42,9 +47,8 @@ export default async function CandidatesPage({
           <h1 className="page-heading">{ru.nav.candidates}</h1>
           <p className="page-subtitle">{ru.employer.candidatesSubtitle}</p>
         </div>
-        <Badge variant="success" className="w-fit gap-2 px-4 py-2">
-          <Sparkles className="h-4 w-4" />
-          {candidates.length} {ru.employer.candidatesSuffix}
+        <Badge className="w-fit px-4 py-2">
+          {formatRussianCount(candidates.total, ru.employer.candidatesForms)}
         </Badge>
       </div>
       <div className="grid gap-6 xl:grid-cols-[300px_1fr]">
@@ -77,25 +81,10 @@ export default async function CandidatesPage({
                 }))}
                 allowAll
               />
-              <div className="space-y-2">
-                <label className="text-sm font-medium" htmlFor="minGpa">
-                  {ru.employer.gpaFrom}
-                </label>
-                <Input
-                  id="minGpa"
-                  name="minGpa"
-                  type="range"
-                  step="0.1"
-                  min="2"
-                  max="5"
-                  defaultValue={filters.minGpa ?? 2}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {ru.employer.currentValue}:{" "}
-                  {filters.minGpa?.toFixed(1) ??
-                    ru.common.noLimit.toLowerCase()}
-                </p>
-              </div>
+              <CandidateGpaFilter
+                initialValue={filters.minGpa}
+                key={filters.minGpa ?? "default"}
+              />
               <CandidateSelect
                 label={ru.profile.course}
                 name="course"
@@ -152,18 +141,65 @@ export default async function CandidatesPage({
             </form>
           </CardContent>
         </Card>
-        <section className="space-y-4">
-          {candidates.map((candidate) => (
-            <CandidateCard candidate={candidate} key={candidate.id} />
-          ))}
-          {candidates.length === 0 ? (
-            <Card>
-              <CardContent className="p-10 text-center text-muted-foreground">
-                {ru.employer.noVisibleCandidates}
-              </CardContent>
-            </Card>
+        <div className="space-y-4">
+          <section className="space-y-4">
+            {candidates.items.map((candidate) => (
+              <CandidateCard candidate={candidate} key={candidate.id} />
+            ))}
+            {candidates.total === 0 ? (
+              <Card>
+                <CardContent className="p-10 text-center text-muted-foreground">
+                  {ru.employer.noVisibleCandidates}
+                </CardContent>
+              </Card>
+            ) : null}
+          </section>
+          {candidates.totalPages > 1 ? (
+            <nav
+              aria-label={ru.employer.candidatePagination}
+              className="flex items-center justify-between gap-4"
+            >
+              <Button
+                asChild={candidates.page > 1}
+                disabled={candidates.page <= 1}
+                variant="outline"
+              >
+                {candidates.page > 1 ? (
+                  <Link href={candidatePageHref(filters, candidates.page - 1)}>
+                    <ChevronLeft className="h-4 w-4" />
+                    {ru.employer.previousPage}
+                  </Link>
+                ) : (
+                  <span>
+                    <ChevronLeft className="h-4 w-4" />
+                    {ru.employer.previousPage}
+                  </span>
+                )}
+              </Button>
+              <p className="text-center text-sm text-muted-foreground">
+                {ru.employer.page} {candidates.page} {ru.employer.pageOf}{" "}
+                {candidates.totalPages}
+              </p>
+              <Button
+                asChild={candidates.page < candidates.totalPages}
+                disabled={candidates.page >= candidates.totalPages}
+                variant="outline"
+              >
+                {candidates.page < candidates.totalPages ? (
+                  <Link href={candidatePageHref(filters, candidates.page + 1)}>
+                    {ru.employer.nextPage}
+                    <ChevronRight className="h-4 w-4" />
+                  </Link>
+                ) : (
+                  <span>
+                    {ru.employer.nextPage}
+                    <ChevronRight className="h-4 w-4" />
+                  </span>
+                )}
+              </Button>
+            </nav>
           ) : null}
-        </section>
+        </div>
       </div>
     </div>
   );
@@ -177,6 +213,30 @@ function numberParam(value: string | string[] | undefined): number | undefined {
   if (typeof value !== "string" || value.length === 0) return undefined;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function positiveIntegerParam(value: string | string[] | undefined): number {
+  if (typeof value !== "string") return 1;
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+}
+
+function candidatePageHref(filters: CandidateFilters, page: number): string {
+  const params = new URLSearchParams();
+  if (filters.vacancyId) params.set("vacancyId", filters.vacancyId);
+  if (filters.skill) params.set("skill", filters.skill);
+  if (filters.minGpa !== undefined) {
+    params.set("minGpa", filters.minGpa.toString());
+  }
+  if (filters.course !== undefined) {
+    params.set("course", filters.course.toString());
+  }
+  if (filters.programId) params.set("programId", filters.programId);
+  if (filters.language) params.set("language", filters.language);
+  if (filters.discipline) params.set("discipline", filters.discipline);
+  if (filters.sort) params.set("sort", filters.sort);
+  params.set("page", page.toString());
+  return `/employer/candidates?${params.toString()}`;
 }
 
 function CandidateSelect({
@@ -197,19 +257,16 @@ function CandidateSelect({
       <label className="text-sm font-medium" htmlFor={name}>
         {label}
       </label>
-      <select
-        className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+      <SelectField
+        ariaLabel={label}
         id={name}
         name={name}
         defaultValue={value}
-      >
-        {allowAll ? <option value="">{ru.common.noLimit}</option> : null}
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+        options={[
+          ...(allowAll ? [{ value: "", label: ru.common.noLimit }] : []),
+          ...options,
+        ]}
+      />
     </div>
   );
 }

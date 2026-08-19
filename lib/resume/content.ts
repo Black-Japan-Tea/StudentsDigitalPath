@@ -1,16 +1,28 @@
-import { ResumeLocale, ResumeTemplate } from "@prisma/client";
+import {
+  ResumeLocale,
+  ResumeTemplate,
+  StudentSkillOrigin,
+} from "@prisma/client";
 import type { StudentProfileData } from "@/lib/privacy/types";
+import { skillLevelLabel } from "@/lib/profile/skill-level";
 
 export interface ResumeContent {
   fullName: string;
   headline: string;
   summary: string;
   education: string;
-  skills: string[];
+  skills: ResumeSkillContent[];
   languages: string[];
   projects: { title: string; description: string; role: string }[];
   achievements: string[];
   experience: { title: string; employer: string }[];
+}
+
+export interface ResumeSkillContent {
+  name: string;
+  level: string;
+  verified: boolean;
+  origin: StudentSkillOrigin;
 }
 
 export function buildResumeContent(
@@ -34,7 +46,12 @@ export function buildResumeContent(
       ? `Студент ВАВТ, ${profile.course} курс. Интересуюсь прикладными задачами по направлению «${profile.program.title}».`
       : `VAVT ${profile.course}-year student focused on applied work in ${profile.program.title}.`,
     education: `${profile.program.code} · ${profile.program.title}`,
-    skills: profile.skills.map((skill) => `${skill.name} · ${skill.level}/3`),
+    skills: profile.skills.map((skill) => ({
+      name: skill.name,
+      level: skillLevelLabel(skill.level),
+      verified: skill.verified,
+      origin: skill.origin,
+    })),
     languages: profile.languages.map(
       (language) => `${language.language} · ${language.level}`,
     ),
@@ -45,6 +62,75 @@ export function buildResumeContent(
       employer: item.employer,
     })),
   };
+}
+
+export function mergeResumeSkillVerification(
+  resumeSkills: readonly ResumeSkillContent[],
+  profileSkills: StudentProfileData["skills"],
+): ResumeSkillContent[] {
+  const profileByName = new Map(
+    profileSkills.map((skill) => [skill.name, skill] as const),
+  );
+  return resumeSkills.map((skill) => {
+    const current = profileByName.get(skill.name);
+    return current
+      ? {
+          ...skill,
+          verified: current.verified,
+          origin: current.origin,
+        }
+      : skill;
+  });
+}
+
+function isStudentSkillOrigin(value: unknown): value is StudentSkillOrigin {
+  return (
+    typeof value === "string" &&
+    Object.values(StudentSkillOrigin).some((origin) => origin === value)
+  );
+}
+
+function legacyResumeSkill(value: string): ResumeSkillContent {
+  const separator = " · ";
+  const separatorIndex = value.lastIndexOf(separator);
+  return {
+    name:
+      separatorIndex > 0 ? value.slice(0, separatorIndex).trim() : value.trim(),
+    level:
+      separatorIndex > 0
+        ? value.slice(separatorIndex + separator.length).trim()
+        : "",
+    verified: false,
+    origin: StudentSkillOrigin.SELF,
+  };
+}
+
+function parseResumeSkills(items: unknown[]): ResumeSkillContent[] {
+  return items.flatMap((item) => {
+    if (typeof item === "string") {
+      return [legacyResumeSkill(item)];
+    }
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      return [];
+    }
+    const skill = item as Record<string, unknown>;
+    if (
+      typeof skill.name !== "string" ||
+      typeof skill.level !== "string" ||
+      typeof skill.verified !== "boolean" ||
+      !isStudentSkillOrigin(skill.origin)
+    ) {
+      return [];
+    }
+    return [
+      {
+        name: skill.name,
+        level: skill.level,
+        verified: skill.verified,
+        origin: skill.origin,
+      },
+    ];
+  });
 }
 
 export function parseResumeContent(value: unknown): ResumeContent | null {
@@ -65,9 +151,7 @@ export function parseResumeContent(value: unknown): ResumeContent | null {
   ) {
     return null;
   }
-  const skills = input.skills.filter(
-    (item): item is string => typeof item === "string",
-  );
+  const skills = parseResumeSkills(input.skills);
   const languages = input.languages.filter(
     (item): item is string => typeof item === "string",
   );

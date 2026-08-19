@@ -22,6 +22,16 @@ export function formatDate(value: Date | string): string {
   }).format(typeof value === "string" ? new Date(value) : value);
 }
 
+export function formatDateTime(value: Date | string): string {
+  return new Intl.DateTimeFormat("ru-RU", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Moscow",
+  }).format(typeof value === "string" ? new Date(value) : value);
+}
+
 export function moscowCalendarDate(
   raw: string,
   endOfDay = false,

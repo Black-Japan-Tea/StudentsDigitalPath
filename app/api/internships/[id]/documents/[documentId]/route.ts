@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { AuthorizationError } from "@/lib/authz";
 import { getInternshipDocument } from "@/lib/repositories/internship-query-repository";
 import { storageAdapter } from "@/lib/storage";
+import { timestampedPdfFilename } from "@/lib/exports/filename";
 import { ru } from "@/locales/ru";
 
 interface Props {
@@ -30,10 +31,14 @@ export async function GET(
       documentId,
     );
     const content = await storageAdapter().read(document.filePath);
+    const filename = timestampedPdfFilename(
+      document.type.toLowerCase(),
+      document.createdAt,
+    );
     return new NextResponse(Buffer.from(content), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${document.type.toLowerCase()}.pdf"`,
+        "Content-Disposition": `inline; filename="${filename}"`,
         "Cache-Control": "private, no-store",
       },
     });

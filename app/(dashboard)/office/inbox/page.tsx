@@ -9,10 +9,13 @@ import {
 import { bulkTransitionInternshipsAction } from "@/app/(dashboard)/internships/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { listInbox } from "@/lib/repositories/internship-query-repository";
 import { requireUser } from "@/lib/session";
-import { formatDate } from "@/lib/utils";
+import { formatDeadline } from "@/lib/format/date-time";
+import { formatRussianCount } from "@/lib/format/count";
 import { ru } from "@/locales/ru";
 
 export default async function OfficeInboxPage(): Promise<React.ReactElement> {
@@ -27,10 +30,10 @@ export default async function OfficeInboxPage(): Promise<React.ReactElement> {
         </div>
         <Badge className="w-fit gap-2 px-4 py-2">
           <Inbox className="h-4 w-4" />
-          {items.length} {ru.office.inProgressSuffix}
+          {formatRussianCount(items.length, ru.office.inProgressForms)}
         </Badge>
       </div>
-      <form action={bulkTransitionInternshipsAction} className="space-y-4">
+      <MutationForm action={bulkTransitionInternshipsAction} className="space-y-4">
         {items.length > 0 ? (
           <div className="flex justify-end">
             <Button type="submit">
@@ -55,7 +58,10 @@ export default async function OfficeInboxPage(): Promise<React.ReactElement> {
                     <h2 className="font-bold">
                       {item.studentName} · {item.positionTitle}
                     </h2>
-                    <Badge>{ru.statusLabels.internship[item.status]}</Badge>
+                    <StatusBadge
+                      description={ru.statusDescriptions.internship[item.status]}
+                      label={ru.statusLabels.internship[item.status]}
+                    />
                   </div>
                   <p className="mt-2 text-sm text-muted-foreground">
                     {item.employerName} · {item.facultyName}
@@ -72,7 +78,7 @@ export default async function OfficeInboxPage(): Promise<React.ReactElement> {
                     ) : (
                       <Clock3 className="h-4 w-4" />
                     )}
-                    {formatDate(item.slaDueAt)}
+                    {formatDeadline(item.slaDueAt)}
                   </span>
                 ) : null}
                 <Button asChild>
@@ -92,7 +98,7 @@ export default async function OfficeInboxPage(): Promise<React.ReactElement> {
             </CardContent>
           </Card>
         ) : null}
-      </form>
+      </MutationForm>
     </div>
   );
 }

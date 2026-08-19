@@ -1,11 +1,15 @@
-import { CheckCircle2, FileCheck2, Plus } from "lucide-react";
+import { FileCheck2, Plus } from "lucide-react";
 import { StudentSkillOrigin } from "@prisma/client";
 import { addStudentSkillAction } from "@/app/(dashboard)/profile/actions";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SelectField } from "@/components/ui/select-field";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { SkillVerificationMark } from "@/components/profile/skill-list";
+import { skillLevelLabel } from "@/lib/profile/skill-level";
 import {
   getOwnProfile,
   skillFormOptions,
@@ -25,34 +29,47 @@ export default async function SkillsPage(): Promise<React.ReactElement> {
         <h1 className="page-heading">{ru.profile.skills}</h1>
         <p className="page-subtitle">{ru.profile.skillsSubtitle}</p>
       </div>
-      <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-        <Card>
-          <CardContent className="grid gap-4 p-6 lg:grid-cols-2">
-            {profile.skills.map((skill) => (
-              <div
-                className="flex items-center justify-between rounded-xl border border-border p-5"
-                key={skill.name}
-              >
-                <div>
-                  <div className="flex items-center gap-2">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Card className="min-w-0">
+          <CardContent className="grid gap-4 p-6 2xl:grid-cols-2">
+            {profile.skills.map((skill) => {
+              const statusLabel = skill.verified
+                ? skill.origin === StudentSkillOrigin.EMPLOYER
+                  ? ru.profile.verifiedByEmployer
+                  : ru.profile.verifiedByDepartment
+                : ru.profile.selfReported;
+
+              return (
+                <div
+                  className="flex min-h-28 flex-wrap items-center justify-between gap-4 rounded-xl border border-border p-5"
+                  key={skill.name}
+                >
+                  <div className="min-w-0">
                     <p className="font-semibold">{skill.name}</p>
-                    {skill.verified ? (
-                      <CheckCircle2 className="h-4 w-4 text-success" />
-                    ) : null}
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {ru.common.level}: {skillLevelLabel(skill.level)}
+                    </p>
                   </div>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    {ru.common.level} {skill.level} / 3
-                  </p>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {skill.verified ? (
+                      <SkillVerificationMark origin={skill.origin} />
+                    ) : null}
+                    <StatusBadge
+                      className="gap-1.5 whitespace-nowrap"
+                      description={
+                        skill.verified
+                          ? skill.origin === StudentSkillOrigin.EMPLOYER
+                            ? ru.profile.verifiedByEmployerHelp
+                            : ru.profile.verifiedByDepartmentHelp
+                          : ru.profile.selfReportedHelp
+                      }
+                      label={statusLabel}
+                      variant={skill.verified ? "success" : "secondary"}
+                    />
+                  </div>
                 </div>
-                <Badge variant={skill.verified ? "success" : "secondary"}>
-                  {skill.verified
-                    ? skill.origin === StudentSkillOrigin.EMPLOYER
-                      ? ru.profile.verifiedByEmployer
-                      : ru.profile.verifiedByDepartment
-                    : ru.profile.selfReported}
-                </Badge>
-              </div>
-            ))}
+              );
+            })}
           </CardContent>
         </Card>
         <aside className="space-y-6">
@@ -64,21 +81,21 @@ export default async function SkillsPage(): Promise<React.ReactElement> {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <form action={addStudentSkillAction} className="space-y-4">
+              <MutationForm action={addStudentSkillAction} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="skillId">{ru.profile.catalogSkill}</Label>
-                  <select
-                    className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                  <SelectField
+                    ariaLabel={ru.profile.catalogSkill}
                     id="skillId"
                     name="skillId"
-                  >
-                    <option value="">{ru.profile.newWording}</option>
-                    {options.map((skill) => (
-                      <option value={skill.id} key={skill.id}>
-                        {skill.name}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: "", label: ru.profile.newWording },
+                      ...options.map((skill) => ({
+                        value: skill.id,
+                        label: skill.name,
+                      })),
+                    ]}
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="rawText">{ru.profile.newWording}</Label>
@@ -90,16 +107,17 @@ export default async function SkillsPage(): Promise<React.ReactElement> {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="level">{ru.common.level}</Label>
-                  <select
-                    className="h-11 w-full rounded-lg border border-input bg-background px-3"
+                  <SelectField
+                    ariaLabel={ru.common.level}
+                    defaultValue="1"
                     id="level"
                     name="level"
-                    defaultValue="1"
-                  >
-                    <option value="1">{ru.profile.levelBeginner}</option>
-                    <option value="2">{ru.profile.levelWorking}</option>
-                    <option value="3">{ru.profile.levelAdvanced}</option>
-                  </select>
+                    options={[
+                      { value: "1", label: ru.profile.levelBeginner },
+                      { value: "2", label: ru.profile.levelWorking },
+                      { value: "3", label: ru.profile.levelAdvanced },
+                    ]}
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="evidenceUrl">{ru.profile.evidenceLink}</Label>
@@ -113,7 +131,7 @@ export default async function SkillsPage(): Promise<React.ReactElement> {
                 <Button className="w-full" type="submit">
                   {ru.profile.addSkill}
                 </Button>
-              </form>
+              </MutationForm>
             </CardContent>
           </Card>
           <Card>

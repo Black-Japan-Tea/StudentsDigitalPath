@@ -30,7 +30,7 @@ const demoUsers = [
     email: "employer@demo.vavt.ru",
     label: ru.roles.EMPLOYER,
     icon: Building2,
-    destination: "/employer/candidates",
+    destination: "/employer/vacancies",
   },
   {
     email: "dept@demo.vavt.ru",
@@ -60,7 +60,7 @@ const demoUsers = [
 
 const roleDestination: Readonly<Record<Role, string>> = {
   [Role.STUDENT]: "/profile",
-  [Role.EMPLOYER]: "/employer/candidates",
+  [Role.EMPLOYER]: "/employer/vacancies",
   [Role.DEPT]: "/office/inbox",
   [Role.CAREER]: "/analytics",
   [Role.MANAGEMENT]: "/analytics",
@@ -114,18 +114,18 @@ export function LoginForm(): React.ReactElement {
   }
 
   return (
-    <div className="w-full max-w-xl rounded-2xl border border-border bg-card p-8 shadow-card lg:p-10">
-      <div className="mb-8">
-        <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
+    <div className="w-full max-w-xl rounded-2xl border border-border bg-card p-6 lg:p-8">
+      <div className="mb-5">
+        <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
           <span className="h-2 w-2 rounded-full bg-accent" />
           {ru.brand.pilot}
         </div>
         <h1 className="text-3xl font-bold tracking-tight">{ru.auth.title}</h1>
-        <p className="mt-2 text-muted-foreground">{ru.auth.subtitle}</p>
+        <p className="mt-1 text-muted-foreground">{ru.auth.subtitle}</p>
       </div>
 
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
           void login();
@@ -163,24 +163,30 @@ export function LoginForm(): React.ReactElement {
         </Button>
       </form>
 
-      <div className="my-8 flex items-center gap-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+      <div className="my-5 flex items-center gap-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">
         <span className="h-px flex-1 bg-border" />
         {ru.auth.demoAccess}
         <span className="h-px flex-1 bg-border" />
       </div>
-      <p className="mb-4 text-sm text-muted-foreground">{ru.auth.demoHint}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {demoUsers.map((user) => (
+      <p className="mb-3 text-sm text-muted-foreground">{ru.auth.demoHint}</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {demoUsers.map((user, index) => (
           <button
-            className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-left text-sm font-medium transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="login-anim login-fade-up flex h-12 items-center gap-3 rounded-xl border border-border bg-background px-3 text-left text-sm font-medium transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             key={user.email}
+            style={
+              {
+                "--la-delay": `calc(var(--login-form-delay) + ${0.12 + index * 0.04}s)`,
+                "--la-dur": "0.38s",
+              } as React.CSSProperties
+            }
             type="button"
             onClick={() => {
               setEmail(user.email);
               void login(user.email, user.destination);
             }}
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
               <user.icon className="h-4 w-4" />
             </span>
             <span>{user.label}</span>

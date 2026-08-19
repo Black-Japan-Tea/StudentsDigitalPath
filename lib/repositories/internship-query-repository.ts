@@ -4,7 +4,13 @@ import {
   InternshipStatus,
   Role,
 } from "@prisma/client";
-import { Action, assertCan, ResourceType, type AuthzUser } from "@/lib/authz";
+import {
+  Action,
+  assertCan,
+  AuthorizationError,
+  ResourceType,
+  type AuthzUser,
+} from "@/lib/authz";
 import { prisma } from "@/lib/prisma";
 
 export interface InternshipListItem {
@@ -48,12 +54,36 @@ export interface InternshipFilters {
   employerId?: string;
 }
 
-function allowedWhere(user: AuthzUser): object {
-  if (user.role === Role.STUDENT) return { studentId: user.studentId };
-  if (user.role === Role.EMPLOYER) return { employerId: user.employerId };
-  if (user.role === Role.DEPT)
-    return { student: { program: { facultyId: user.facultyId } } };
+function allowedWhere(user: AuthzUser): object | null {
+  if (user.role === Role.STUDENT) {
+    return user.studentId ? { studentId: user.studentId } : null;
+  }
+  if (user.role === Role.EMPLOYER) {
+    return user.employerId ? { employerId: user.employerId } : null;
+  }
+  if (user.role === Role.DEPT) {
+    return user.facultyId
+      ? { student: { program: { facultyId: user.facultyId } } }
+      : null;
+  }
   return {};
+}
+
+function filteredWhere(
+  user: AuthzUser,
+  filters: InternshipFilters,
+): object | null {
+  const accessScope = allowedWhere(user);
+  if (!accessScope) return null;
+  const selectedScope = filters.facultyId
+    ? { student: { program: { facultyId: filters.facultyId } } }
+    : {};
+  return {
+    AND: [accessScope, selectedScope],
+    status: filters.status,
+    employerId: filters.employerId,
+    deletedAt: null,
+  };
 }
 function isTerminal(status: InternshipStatus): boolean {
   const terminal: readonly InternshipStatus[] = [
@@ -69,16 +99,10 @@ export async function listInternships(
   filters: InternshipFilters = {},
 ): Promise<InternshipListItem[]> {
   assertCan(user, Action.READ_INTERNSHIP, { type: ResourceType.INTERNSHIP });
+  const where = filteredWhere(user, filters);
+  if (!where) return [];
   const items = await prisma.internship.findMany({
-    where: {
-      ...allowedWhere(user),
-      status: filters.status,
-      employerId: filters.employerId,
-      student: filters.facultyId
-        ? { program: { facultyId: filters.facultyId } }
-        : undefined,
-      deletedAt: null,
-    },
+    where,
     include: {
       student: { include: { program: { include: { faculty: true } } } },
       employer: true,
@@ -108,8 +132,10 @@ export async function getInternshipDetails(
   user: AuthzUser,
   id: string,
 ): Promise<InternshipDetails> {
+  const accessScope = allowedWhere(user);
+  if (!accessScope) throw new AuthorizationError();
   const internship = await prisma.internship.findFirst({
-    where: { id, ...allowedWhere(user), deletedAt: null },
+    where: { AND: [{ id, deletedAt: null }, accessScope] },
     include: {
       student: { include: { program: { include: { faculty: true } } } },
       employer: true,
@@ -210,14 +236,16 @@ export async function getInternshipDocument(
   user: AuthzUser,
   internshipId: string,
   documentId: string,
-): Promise<{ type: string; filePath: string }> {
+): Promise<{ type: string; filePath: string; createdAt: Date }> {
+  const accessScope = allowedWhere(user);
+  if (!accessScope) throw new AuthorizationError();
   const internship = await prisma.internship.findFirst({
-    where: { id: internshipId, ...allowedWhere(user), deletedAt: null },
+    where: { AND: [{ id: internshipId, deletedAt: null }, accessScope] },
     include: {
       student: { include: { program: true } },
       documents: {
         where: { id: documentId, deletedAt: null },
-        select: { type: true, filePath: true },
+        select: { type: true, filePath: true, updatedAt: true },
       },
     },
   });
@@ -229,5 +257,9 @@ export async function getInternshipDocument(
     employerId: internship.employerId,
     facultyId: internship.student.program.facultyId,
   });
-  return { type: document.type, filePath: document.filePath };
+  return {
+    type: document.type,
+    filePath: document.filePath,
+    createdAt: document.updatedAt,
+  };
 }

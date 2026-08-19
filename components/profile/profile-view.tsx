@@ -13,7 +13,6 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { StudentSkillOrigin } from "@prisma/client";
 import {
   addStudentAchievementAction,
   addStudentProjectAction,
@@ -22,9 +21,14 @@ import {
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { DatePicker } from "@/components/ui/date-picker";
+import { SelectField } from "@/components/ui/select-field";
+import { SkillList } from "@/components/profile/skill-list";
 import { SourceBadge } from "@/components/profile/source-badge";
+import { personInitials } from "@/lib/format/initials";
 import type {
   StudentProfileData,
   VisibleStudentProfile,
@@ -51,7 +55,7 @@ export function OwnProfile({
           <p className="page-subtitle">{ru.profile.subtitle}</p>
         </div>
         <Button asChild variant="outline">
-          <Link href="/privacy?preview=partners">
+          <Link href="/profile?preview=partners">
             <Eye className="h-4 w-4" />
             {ru.profile.employerView}
           </Link>
@@ -59,11 +63,11 @@ export function OwnProfile({
       </div>
 
       <Card className="overflow-hidden">
-        <div className="h-1.5 bg-gradient-to-r from-primary via-primary to-accent" />
-        <CardContent className="grid gap-8 p-7 xl:grid-cols-[1fr_320px]">
+        <div className="h-1.5 bg-primary" />
+        <CardContent className="grid gap-8 p-7 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
             <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-3xl font-bold text-primary">
-              {ru.profile.demoInitials}
+              {personInitials(fullName)}
             </div>
             <div>
               <div className="mb-2 flex flex-wrap items-center gap-3">
@@ -107,8 +111,8 @@ export function OwnProfile({
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <div className="space-y-6">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0">
               <div className="flex items-center gap-3">
@@ -139,7 +143,7 @@ export function OwnProfile({
                 {profile.disciplines.map((discipline) => (
                   <div
                     className="flex items-center justify-between px-4 py-3"
-                    key={discipline.title}
+                    key={discipline.id}
                   >
                     <span className="text-sm">{discipline.title}</span>
                     <Badge variant="success">{discipline.grade}</Badge>
@@ -161,33 +165,8 @@ export function OwnProfile({
                 <Link href="/profile/skills">{ru.profile.addSkill}</Link>
               </Button>
             </CardHeader>
-            <CardContent className="flex flex-wrap gap-3">
-              {profile.skills.map((skill) => (
-                <div
-                  className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2"
-                  key={skill.name}
-                >
-                  <span className="text-sm font-medium">{skill.name}</span>
-                  <span
-                    className="flex gap-0.5"
-                    aria-label={`${ru.profile.skillLevelAria} ${skill.level}`}
-                  >
-                    {[1, 2, 3].map((level) => (
-                      <span
-                        className={`h-1.5 w-3 rounded-full ${level <= skill.level ? "bg-primary" : "bg-secondary"}`}
-                        key={level}
-                      />
-                    ))}
-                  </span>
-                  {skill.verified ? (
-                    <Badge variant="success">
-                      {skill.origin === StudentSkillOrigin.EMPLOYER
-                        ? ru.profile.verifiedByEmployer
-                        : ru.profile.verifiedByDepartment}
-                    </Badge>
-                  ) : null}
-                </div>
-              ))}
+            <CardContent>
+              <SkillList layout="responsive" skills={profile.skills} />
             </CardContent>
           </Card>
 
@@ -210,7 +189,7 @@ export function OwnProfile({
                     <h3 className="font-semibold">{project.title}</h3>
                     <div className="flex gap-2">
                       <Badge variant="outline">{project.role}</Badge>
-                      <form action={deleteOwnProfileItemAction}>
+                      <MutationForm action={deleteOwnProfileItemAction}>
                         <input type="hidden" name="kind" value="project" />
                         <input type="hidden" name="id" value={project.id} />
                         <Button
@@ -221,7 +200,7 @@ export function OwnProfile({
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
-                      </form>
+                      </MutationForm>
                     </div>
                   </div>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -234,7 +213,7 @@ export function OwnProfile({
                   <Plus className="mr-2 inline h-4 w-4" />
                   {ru.profile.addProject}
                 </summary>
-                <form
+                <MutationForm
                   action={addStudentProjectAction}
                   className="mt-4 space-y-3"
                 >
@@ -263,13 +242,13 @@ export function OwnProfile({
                     placeholder={ru.profile.optionalLink}
                   />
                   <Button type="submit">{ru.profile.saveProject}</Button>
-                </form>
+                </MutationForm>
               </details>
             </CardContent>
           </Card>
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader>
               <div className="flex items-center gap-3">
@@ -317,7 +296,7 @@ export function OwnProfile({
                       {ru.statusLabels.achievement[achievement.type]}
                     </p>
                   </div>
-                  <form action={deleteOwnProfileItemAction}>
+                  <MutationForm action={deleteOwnProfileItemAction}>
                     <input type="hidden" name="kind" value="achievement" />
                     <input type="hidden" name="id" value={achievement.id} />
                     <Button
@@ -328,7 +307,7 @@ export function OwnProfile({
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
-                  </form>
+                  </MutationForm>
                 </div>
               ))}
               <details className="rounded-lg border border-dashed border-primary/40 p-4">
@@ -336,7 +315,7 @@ export function OwnProfile({
                   <Plus className="mr-2 inline h-4 w-4" />
                   {ru.profile.addAchievement}
                 </summary>
-                <form
+                <MutationForm
                   action={addStudentAchievementAction}
                   className="mt-4 space-y-3"
                 >
@@ -346,22 +325,24 @@ export function OwnProfile({
                     placeholder={ru.common.title}
                     required
                   />
-                  <select
-                    className="h-11 w-full rounded-lg border border-input bg-background px-3"
+                  <SelectField
+                    ariaLabel={ru.profile.achievementType}
+                    defaultValue="OLYMPIAD"
                     name="type"
-                  >
-                    <option value="OLYMPIAD">{ru.profile.olympiad}</option>
-                    <option value="CONFERENCE">{ru.profile.conference}</option>
-                    <option value="CASE_CHAMPIONSHIP">
-                      {ru.profile.caseChampionship}
-                    </option>
-                    <option value="VOLUNTEER">{ru.profile.volunteering}</option>
-                    <option value="OTHER">{ru.profile.other}</option>
-                  </select>
-                  <input
-                    className="h-11 w-full rounded-lg border border-input bg-background px-3"
+                    options={[
+                      { value: "OLYMPIAD", label: ru.profile.olympiad },
+                      { value: "CONFERENCE", label: ru.profile.conference },
+                      {
+                        value: "CASE_CHAMPIONSHIP",
+                        label: ru.profile.caseChampionship,
+                      },
+                      { value: "VOLUNTEER", label: ru.profile.volunteering },
+                      { value: "OTHER", label: ru.profile.other },
+                    ]}
+                  />
+                  <DatePicker
+                    ariaLabel={ru.profile.achievementDate}
                     name="date"
-                    type="date"
                     required
                   />
                   <input
@@ -371,7 +352,7 @@ export function OwnProfile({
                     placeholder={ru.profile.evidenceLink}
                   />
                   <Button type="submit">{ru.profile.saveAchievement}</Button>
-                </form>
+                </MutationForm>
               </details>
             </CardContent>
           </Card>
@@ -436,7 +417,7 @@ function DataCell({
   accent?: boolean;
 }): React.ReactElement {
   return (
-    <div className="rounded-lg bg-secondary/60 p-4">
+    <div className="min-w-0 rounded-lg bg-secondary/60 p-4">
       <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
         {label}
       </p>
@@ -451,14 +432,30 @@ function DataCell({
 
 export function EmployerVisibleProfile({
   profile,
+  wide = false,
 }: {
   profile: VisibleStudentProfile;
+  wide?: boolean;
 }): React.ReactElement {
+  const hasSummarySections = Boolean(
+    profile.program || profile.gpa !== null || profile.contacts,
+  );
+  const hasSupplementarySections = Boolean(
+    profile.languages ||
+      profile.disciplines ||
+      profile.projects ||
+      profile.works ||
+      profile.experience ||
+      profile.achievements,
+  );
+
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-4">
         <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-primary/10 text-xl font-bold text-primary">
-          {profile.displayName?.slice(0, 1) ?? ru.profile.studentInitial}
+          {profile.displayName
+            ? personInitials(profile.displayName)
+            : ru.profile.studentInitial}
         </div>
         <div>
           <h2 className="text-xl font-bold">{profile.displayName}</h2>
@@ -472,6 +469,183 @@ export function EmployerVisibleProfile({
           {ru.profile.hiddenByPrivacy}
         </div>
       ) : null}
+      {hasSummarySections ? (
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          {profile.program ? (
+            <VisibleSection title={ru.profile.education}>
+              <p className="font-semibold">
+                {profile.program.code} · {profile.program.title}
+              </p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {profile.course} {ru.common.courseSuffix} · {profile.groupCode}
+              </p>
+            </VisibleSection>
+          ) : null}
+          {profile.gpa !== null ? (
+            <VisibleSection title={ru.profile.gpa}>
+              <p className="text-2xl font-bold text-primary">
+                {profile.gpa.toFixed(2)}
+              </p>
+            </VisibleSection>
+          ) : null}
+          {profile.contacts ? (
+            <VisibleSection title={ru.employer.contacts}>
+              <p className="text-sm">{profile.contacts.email}</p>
+              <p className="mt-1 text-sm">{profile.contacts.phone}</p>
+            </VisibleSection>
+          ) : null}
+        </div>
+      ) : null}
+      {profile.skills ? (
+        <VisibleSection title={ru.profile.skills}>
+          <SkillList
+            className={wide ? "xl:grid-cols-4" : undefined}
+            layout={wide ? "responsive" : "stacked"}
+            skills={profile.skills}
+          />
+        </VisibleSection>
+      ) : null}
+      {hasSupplementarySections ? (
+        <div className="columns-1 gap-4 sm:columns-2">
+          {profile.languages ? (
+            <div className="mb-4 break-inside-avoid">
+              <VisibleSection title={ru.profile.languages}>
+                <div className="flex flex-wrap gap-2">
+                  {profile.languages.map((language) => (
+                    <Badge key={language.language} variant="secondary">
+                      {language.language} · {language.level}
+                    </Badge>
+                  ))}
+                </div>
+              </VisibleSection>
+            </div>
+          ) : null}
+          {profile.disciplines ? (
+            <div className="mb-4 break-inside-avoid">
+              <VisibleSection title={ru.privacy.sections.disciplines}>
+                <div className="space-y-2">
+                  {profile.disciplines.map((discipline) => (
+                    <p
+                      className="flex justify-between gap-3 text-sm"
+                      key={discipline.id}
+                    >
+                      <span>{discipline.title}</span>
+                      <span className="font-semibold">{discipline.grade}</span>
+                    </p>
+                  ))}
+                </div>
+              </VisibleSection>
+            </div>
+          ) : null}
+          {profile.projects ? (
+            <div className="mb-4 break-inside-avoid">
+              <VisibleSection title={ru.profile.projects}>
+                <div className="space-y-3">
+                  {profile.projects.map((project) => (
+                    <div key={project.id}>
+                      <p className="font-semibold">{project.title}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {project.description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </VisibleSection>
+            </div>
+          ) : null}
+          {profile.works ? (
+            <div className="mb-4 break-inside-avoid">
+              <VisibleSection title={ru.profile.works}>
+                <div className="space-y-2">
+                  {profile.works.map((work) => (
+                    <p className="text-sm" key={work.title}>
+                      {work.title}
+                    </p>
+                  ))}
+                </div>
+              </VisibleSection>
+            </div>
+          ) : null}
+          {profile.experience ? (
+            <div className="mb-4 break-inside-avoid">
+              <VisibleSection title={ru.profile.experience}>
+                <div className="space-y-3">
+                  {profile.experience.map((item) => (
+                    <div key={`${item.employer}-${item.title}`}>
+                      <p className="font-semibold">{item.title}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {item.employer}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </VisibleSection>
+            </div>
+          ) : null}
+          {profile.achievements ? (
+            <div className="mb-4 break-inside-avoid">
+              <VisibleSection title={ru.profile.achievements}>
+                <div className="space-y-2">
+                  {profile.achievements.map((achievement) => (
+                    <p className="text-sm" key={achievement.id}>
+                      {achievement.title}
+                    </p>
+                  ))}
+                </div>
+              </VisibleSection>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function VisibleSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <section className="rounded-xl border border-border p-4">
+      <h3 className="mb-3 text-sm font-semibold text-muted-foreground">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+export function EmployerPreviewPage({
+  profile,
+}: {
+  profile: VisibleStudentProfile | null;
+}): React.ReactElement {
+  return (
+    <div className="page-shell space-y-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <Badge variant="secondary">{ru.profile.employerPreviewBadge}</Badge>
+          <h1 className="page-heading mt-3">{ru.profile.employerView}</h1>
+          <p className="page-subtitle">{ru.profile.employerPreviewHint}</p>
+        </div>
+        <Button asChild variant="outline">
+          <Link href="/profile">{ru.profile.returnToOwnProfile}</Link>
+        </Button>
+      </div>
+      <Card>
+        <CardContent className="p-7">
+          {profile ? (
+            <EmployerVisibleProfile profile={profile} />
+          ) : (
+            <div className="rounded-xl bg-secondary/60 p-8 text-center">
+              <p className="font-semibold">{ru.privacy.privateDescription}</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

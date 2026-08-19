@@ -17,14 +17,18 @@ import {
 import { ResumePreview } from "@/components/resume/resume-preview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
+import { FormActionButton } from "@/components/forms/form-action-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
   getResume,
+  getResumePublicationState,
   getResumeProfileDiff,
 } from "@/lib/repositories/resume-repository";
 import { requireUser } from "@/lib/session";
 import { formatDate } from "@/lib/utils";
+import { formatRussianCount } from "@/lib/format/count";
 import { ru } from "@/locales/ru";
 
 interface ResumeEditorPageProps {
@@ -35,16 +39,17 @@ export default async function ResumeEditorPage({
 }: ResumeEditorPageProps): Promise<React.ReactElement> {
   const { id } = await params;
   const user = await requireUser();
-  const [resume, profileDiff] = await Promise.all([
+  const [resume, profileDiff, publication] = await Promise.all([
     getResume(user, id),
     getResumeProfileDiff(user, id),
+    getResumePublicationState(user),
   ]);
   return (
     <div className="page-shell space-y-6">
       <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
         <div className="flex items-center gap-3">
           <Button asChild size="icon" variant="ghost">
-            <Link href="/resume">
+            <Link aria-label={ru.common.back} href="/resume">
               <ArrowLeft className="h-4 w-4" />
             </Link>
           </Button>
@@ -62,12 +67,20 @@ export default async function ResumeEditorPage({
               {ru.common.exportPdf}
             </a>
           </Button>
-          <form action={toggleResumePublicationAction}>
+          <MutationForm action={toggleResumePublicationAction}>
             <input type="hidden" name="resumeId" value={resume.id} />
-            <Button type="submit">
+            <Button
+              disabled={!resume.isPublic && !publication.canPublish}
+              type="submit"
+            >
               {resume.isPublic ? ru.resume.revoke : ru.resume.publish}
             </Button>
-          </form>
+          </MutationForm>
+          {!resume.isPublic && !publication.canPublish ? (
+            <p className="w-full text-xs text-destructive" role="status">
+              {publication.reason}
+            </p>
+          ) : null}
         </div>
       </div>
       <div className="grid gap-6 2xl:grid-cols-[420px_1fr]">
@@ -93,14 +106,17 @@ export default async function ResumeEditorPage({
                       </p>
                     </div>
                   ))}
-                  <form action={updateResumeFromProfileAction}>
+                  <MutationForm action={updateResumeFromProfileAction}>
                     <input type="hidden" name="resumeId" value={resume.id} />
                     <Button className="w-full" variant="outline" type="submit">
                       <RefreshCw className="h-4 w-4" />
-                      {ru.resume.applyChanges} {profileDiff.length}{" "}
-                      {ru.resume.changesSuffix}
+                      {ru.resume.applyChanges}{" "}
+                      {formatRussianCount(
+                        profileDiff.length,
+                        ru.resume.changesForms,
+                      )}
                     </Button>
-                  </form>
+                  </MutationForm>
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">
@@ -114,7 +130,7 @@ export default async function ResumeEditorPage({
               <CardTitle>{ru.resume.wordings}</CardTitle>
             </CardHeader>
             <CardContent>
-              <form action={updateResumeTextAction} className="space-y-4">
+              <MutationForm action={updateResumeTextAction} className="space-y-4">
                 <input type="hidden" name="resumeId" value={resume.id} />
                 <div className="space-y-2">
                   <Label htmlFor="headline">{ru.resume.headline}</Label>
@@ -136,11 +152,11 @@ export default async function ResumeEditorPage({
                     required
                   />
                 </div>
-                <Button className="w-full" type="submit">
+                <FormActionButton className="w-full" feedback="saved" type="submit">
                   <Save className="h-4 w-4" />
                   {ru.common.save}
-                </Button>
-              </form>
+                </FormActionButton>
+              </MutationForm>
             </CardContent>
           </Card>
           <Card>
@@ -165,7 +181,7 @@ export default async function ResumeEditorPage({
                     </p>
                   </div>
                   {version.version !== resume.version ? (
-                    <form action={rollbackResumeVersionAction}>
+                    <MutationForm action={rollbackResumeVersionAction}>
                       <input type="hidden" name="resumeId" value={resume.id} />
                       <input
                         type="hidden"
@@ -180,7 +196,7 @@ export default async function ResumeEditorPage({
                       >
                         <RotateCcw className="h-4 w-4" />
                       </Button>
-                    </form>
+                    </MutationForm>
                   ) : (
                     <Badge>{ru.common.current}</Badge>
                   )}

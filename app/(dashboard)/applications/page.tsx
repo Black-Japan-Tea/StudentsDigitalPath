@@ -12,9 +12,10 @@ import {
   XCircle,
 } from "lucide-react";
 import { respondToInvitationAction } from "@/app/(dashboard)/vacancies/actions";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import {
   listApplicationsForStudent,
   listInvitationsForStudent,
@@ -69,12 +70,15 @@ export default async function ApplicationsPage(): Promise<React.ReactElement> {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge>
-                    {ru.statusLabels.invitation[invitation.status]}
-                  </Badge>
+                  <StatusBadge
+                    description={
+                      ru.statusDescriptions.invitation[invitation.status]
+                    }
+                    label={ru.statusLabels.invitation[invitation.status]}
+                  />
                   {invitation.status === "SENT" ? (
                     <>
-                      <form action={respondToInvitationAction}>
+                      <MutationForm action={respondToInvitationAction}>
                         <input
                           type="hidden"
                           name="invitationId"
@@ -85,8 +89,8 @@ export default async function ApplicationsPage(): Promise<React.ReactElement> {
                           <Check className="h-4 w-4" />
                           {ru.applications.accept}
                         </Button>
-                      </form>
-                      <form action={respondToInvitationAction}>
+                      </MutationForm>
+                      <MutationForm action={respondToInvitationAction}>
                         <input
                           type="hidden"
                           name="invitationId"
@@ -101,7 +105,7 @@ export default async function ApplicationsPage(): Promise<React.ReactElement> {
                         >
                           <X className="h-4 w-4" />
                         </Button>
-                      </form>
+                      </MutationForm>
                     </>
                   ) : null}
                 </div>
@@ -152,7 +156,11 @@ export default async function ApplicationsPage(): Promise<React.ReactElement> {
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <Badge
+                <StatusBadge
+                  description={
+                    ru.statusDescriptions.application[application.status]
+                  }
+                  label={statusLabels[application.status]}
                   variant={
                     application.status === ApplicationStatus.REJECTED
                       ? "destructive"
@@ -160,11 +168,12 @@ export default async function ApplicationsPage(): Promise<React.ReactElement> {
                         ? "success"
                         : "default"
                   }
-                >
-                  {statusLabels[application.status]}
-                </Badge>
+                />
                 <Button asChild size="icon" variant="outline">
-                  <Link href={`/vacancies/${application.vacancyId}`}>
+                  <Link
+                    aria-label={`${ru.common.open}: ${application.vacancyTitle}`}
+                    href={`/vacancies/${application.vacancyId}`}
+                  >
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>

@@ -6,11 +6,15 @@ import {
 } from "@/app/(dashboard)/employer/vacancies/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MutationForm } from "@/components/forms/mutation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SelectField } from "@/components/ui/select-field";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { getEmployerVacancy } from "@/lib/repositories/employer-vacancy-repository";
 import { requireUser } from "@/lib/session";
+import { skillLevelLabel } from "@/lib/profile/skill-level";
 import { ru } from "@/locales/ru";
 
 interface Props {
@@ -35,22 +39,24 @@ export default async function EmployerVacancyPage({
         <CardContent className="p-7">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
             <div>
-              <Badge variant="warning">
-                {ru.statusLabels.vacancy[vacancy.status]}
-              </Badge>
+              <StatusBadge
+                description={ru.statusDescriptions.vacancy[vacancy.status]}
+                label={ru.statusLabels.vacancy[vacancy.status]}
+                variant="warning"
+              />
               <h1 className="mt-4 text-3xl font-bold">{vacancy.title}</h1>
               <p className="mt-3 flex items-center gap-2 text-muted-foreground">
                 <MapPin className="h-4 w-4" />
-                {vacancy.city} · {vacancy.workFormat}
+                {vacancy.city} · {ru.statusLabels.workFormat[vacancy.workFormat]}
               </p>
             </div>
-            <form action={archiveEmployerVacancyAction}>
+            <MutationForm action={archiveEmployerVacancyAction}>
               <input type="hidden" name="id" value={vacancy.id} />
               <Button variant="outline" type="submit">
                 <Archive className="h-4 w-4" />
                 {ru.employer.archive}
               </Button>
-            </form>
+            </MutationForm>
           </div>
         </CardContent>
       </Card>
@@ -60,7 +66,7 @@ export default async function EmployerVacancyPage({
             <CardTitle>{ru.employer.editing}</CardTitle>
           </CardHeader>
           <CardContent>
-            <form action={updateEmployerVacancyAction} className="space-y-4">
+            <MutationForm action={updateEmployerVacancyAction} className="space-y-4">
               <input type="hidden" name="id" value={vacancy.id} />
               <div className="space-y-2">
                 <Label htmlFor="title">{ru.common.title}</Label>
@@ -83,16 +89,17 @@ export default async function EmployerVacancyPage({
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="workFormat">{ru.common.format}</Label>
-                  <select
-                    className="h-11 w-full rounded-lg border border-input bg-background px-3"
+                  <SelectField
+                    ariaLabel={ru.common.format}
                     id="workFormat"
                     name="workFormat"
                     defaultValue={vacancy.workFormat}
-                  >
-                    <option value="ONSITE">{ru.employer.onsite}</option>
-                    <option value="HYBRID">{ru.employer.hybrid}</option>
-                    <option value="REMOTE">{ru.employer.remote}</option>
-                  </select>
+                    options={[
+                      { value: "ONSITE", label: ru.employer.onsite },
+                      { value: "HYBRID", label: ru.employer.hybrid },
+                      { value: "REMOTE", label: ru.employer.remote },
+                    ]}
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="minGpa">{ru.employer.gpa}</Label>
@@ -122,7 +129,7 @@ export default async function EmployerVacancyPage({
                 <Save className="h-4 w-4" />
                 {ru.employer.saveAndModerate}
               </Button>
-            </form>
+            </MutationForm>
           </CardContent>
         </Card>
         <Card>
@@ -138,7 +145,7 @@ export default async function EmployerVacancyPage({
                 variant={skill.required ? "default" : "outline"}
                 key={skill.name}
               >
-                {skill.name} · {ru.common.level.toLowerCase()} {skill.minLevel}
+                {skill.name} · {skillLevelLabel(skill.minLevel)}
                 {skill.required ? ` · ${ru.employer.requiredSuffix}` : ""}
               </Badge>
             ))}
